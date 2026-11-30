@@ -171,7 +171,7 @@ class PermitRevisionTest extends TestCase
         Notification::fake();
         $validator = $this->validator('TR');
         $permit = $this->workPermit(['assigned_division' => 'TR', 'status' => 'tr_review']);
-        $permit->workers()->create(['name' => 'Nama Lama', 'identity_number' => 'OLD-1', 'position' => 1]);
+        $permit->workers()->create(['name' => 'Nama Lama', 'identity_number' => '000001', 'position' => 1]);
 
         $this->actingAs($validator)->post(route('staff.permit-revisions.store', ['work', $permit->id]), [
             'fields' => ['workers'],
@@ -181,7 +181,7 @@ class PermitRevisionTest extends TestCase
 
         $this->post(route('work-permits.revision.update', $permit->applicant_token), [
             'workers' => [
-                ['name' => 'Pekerja Baru', 'identity_number' => 'NEW-1'],
+                ['name' => 'Pekerja Baru', 'identity_number' => '000002'],
                 ['name' => '', 'identity_number' => ''],
             ],
             'work_type' => 'Nilai ini tidak boleh diterapkan',
@@ -192,11 +192,43 @@ class PermitRevisionTest extends TestCase
         $this->assertSame('Pekerjaan pengujian', $permit->work_type);
         $this->assertCount(2, $permit->workers);
         $this->assertSame('Pekerja Baru', $permit->workers->first()->name);
+        $this->assertSame('000002', $permit->workers->first()->identity_number);
         $this->assertNull($permit->workers->last()->name);
         $this->assertDatabaseHas('work_permit_status_logs', [
             'work_permit_id' => $permit->id,
             'action' => 'revision_submitted',
             'to_status' => 'tr_review',
+        ]);
+    }
+
+    public function test_work_revision_rejects_a_non_numeric_worker_identity_number(): void
+    {
+        $validator = $this->validator('TR');
+        $permit = $this->workPermit(['assigned_division' => 'TR', 'status' => 'tr_review']);
+        $permit->workers()->create(['name' => 'Nama Lama', 'identity_number' => '000001', 'position' => 1]);
+
+        $this->actingAs($validator)->post(route('staff.permit-revisions.store', ['work', $permit->id]), [
+            'fields' => ['workers'],
+            'reasons' => ['workers' => 'Nomor ID pekerja perlu diperbaiki.'],
+        ])->assertRedirect();
+        auth()->logout();
+
+        $this->get(route('work-permits.revision.edit', $permit->applicant_token))
+            ->assertOk()
+            ->assertSee('inputmode="numeric" pattern="[0-9]*"', false);
+
+        $this->from(route('work-permits.revision.edit', $permit->applicant_token))
+            ->post(route('work-permits.revision.update', $permit->applicant_token), [
+                'workers' => [
+                    ['name' => 'Pekerja Baru', 'identity_number' => 'ID-002'],
+                ],
+            ])->assertSessionHasErrors([
+                'workers.0.identity_number' => 'Nomor ID hanya boleh berisi angka.',
+            ]);
+
+        $this->assertDatabaseHas('work_permit_workers', [
+            'work_permit_id' => $permit->id,
+            'identity_number' => '000001',
         ]);
     }
 

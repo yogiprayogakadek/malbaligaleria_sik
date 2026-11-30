@@ -101,7 +101,7 @@ class StoreWorkPermitRequest extends FormRequest
                 },
             ],
             'workers.*.name' => ['nullable', 'string', 'min:2', 'max:120'],
-            'workers.*.identity_number' => ['nullable', 'string', 'max:50', 'regex:/^[A-Za-z0-9\.\-\/\s]+$/'],
+            'workers.*.identity_number' => ['nullable', 'string', 'max:50', 'regex:/^[0-9]+$/'],
             'work_location' => ['required', 'string', 'min:2', 'max:180'],
             'work_category' => [
                 'required',
@@ -230,7 +230,7 @@ class StoreWorkPermitRequest extends FormRequest
             'workers.required' => 'Tambahkan minimal satu pekerja.',
             'workers.min' => 'Tambahkan minimal satu pekerja.',
             'workers.max' => 'Maksimal 50 pekerja dalam satu permohonan.',
-            'workers.*.identity_number.regex' => 'Nomor ID hanya boleh memuat huruf, angka, spasi, titik, garis miring, dan tanda hubung.',
+            'workers.*.identity_number.regex' => 'Nomor ID hanya boleh berisi angka.',
             'work_location.required' => 'Lokasi pekerjaan wajib diisi.',
             'work_category.required' => 'Kategori pekerjaan wajib dipilih.',
             'work_category.in' => 'Kategori pekerjaan tidak valid.',

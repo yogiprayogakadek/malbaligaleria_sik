@@ -98,7 +98,7 @@
             <div class="work-worker-row" data-worker-row>
               <span class="work-worker-number">{{ $loop->iteration }}</span>
               <label><span class="sr-only">Nama pekerja {{ $loop->iteration }}</span><input name="workers[{{ $index }}][name]" value="{{ $worker['name'] ?? '' }}" minlength="2" maxlength="120" placeholder="Nama lengkap"></label>
-              <label><span class="sr-only">Nomor ID pekerja {{ $loop->iteration }}</span><input name="workers[{{ $index }}][identity_number]" value="{{ $worker['identity_number'] ?? '' }}" maxlength="50" placeholder="KTP/SIM/ID perusahaan"></label>
+              <label><span class="sr-only">Nomor ID pekerja {{ $loop->iteration }}</span><input name="workers[{{ $index }}][identity_number]" value="{{ $worker['identity_number'] ?? '' }}" inputmode="numeric" pattern="[0-9]*" maxlength="50" placeholder="KTP/SIM/ID perusahaan"></label>
               <button type="button" class="work-worker-remove" data-remove-worker aria-label="Hapus pekerja" @disabled(count($workers) === 1)><svg><use href="#i-trash"/></svg></button>
             </div>
           @endforeach
@@ -321,7 +321,7 @@
     if (input.validity.rangeOverflow) return `Tanggal melebihi batas masa berlaku ${maxPermitDuration} hari.`;
     if (input.type === 'email' && value && input.validity.typeMismatch) return 'Masukkan alamat email yang valid.';
     if (input.type === 'tel' && value && !/^[\d+\-\s()]{9,25}$/.test(value)) return 'Masukkan nomor WhatsApp yang valid.';
-    if (input.name.endsWith('[identity_number]') && value && !/^[A-Za-z0-9.\/\-\s]+$/.test(value)) return 'Nomor ID memuat karakter yang tidak diizinkan.';
+    if (input.name.endsWith('[identity_number]') && value && !/^[0-9]+$/.test(value)) return 'Nomor ID hanya boleh berisi angka.';
     if (input.minLength > 0 && value && value.length < input.minLength) return `Minimal ${input.minLength} karakter.`;
     if (input.maxLength > 0 && value.length > input.maxLength) return `Maksimal ${input.maxLength} karakter.`;
     return '';
@@ -434,6 +434,7 @@
       const inputs = row.querySelectorAll('input');
       inputs[0].name = `workers[${index}][name]`;
       inputs[1].name = `workers[${index}][identity_number]`;
+      inputs[1].value = inputs[1].value.replace(/\D+/g, '');
       row.querySelectorAll('.sr-only')[0].textContent = `Nama pekerja ${index + 1}`;
       row.querySelectorAll('.sr-only')[1].textContent = `Nomor ID pekerja ${index + 1}`;
       const remove = row.querySelector('[data-remove-worker]');
@@ -447,7 +448,7 @@
     const row = document.createElement('div');
     row.className = 'work-worker-row';
     row.dataset.workerRow = '';
-    row.innerHTML = `<span class="work-worker-number"></span><label><span class="sr-only">Nama pekerja</span><input minlength="2" maxlength="120" placeholder="Nama lengkap"></label><label><span class="sr-only">Nomor ID pekerja</span><input maxlength="50" placeholder="KTP/SIM/ID perusahaan"></label><button type="button" class="work-worker-remove" data-remove-worker><svg><use href="#i-trash"/></svg></button>`;
+    row.innerHTML = `<span class="work-worker-number"></span><label><span class="sr-only">Nama pekerja</span><input minlength="2" maxlength="120" placeholder="Nama lengkap"></label><label><span class="sr-only">Nomor ID pekerja</span><input inputmode="numeric" pattern="[0-9]*" maxlength="50" placeholder="KTP/SIM/ID perusahaan"></label><button type="button" class="work-worker-remove" data-remove-worker><svg><use href="#i-trash"/></svg></button>`;
     workerList.appendChild(row);
     syncWorkers();
     populateReview();
@@ -672,6 +673,7 @@
 
   workerList.addEventListener('input', event => {
     if (!event.target.matches('input')) return;
+    if (event.target.name.endsWith('[identity_number]')) event.target.value = event.target.value.replace(/\D+/g, '');
     event.target.dataset.touched = 'true';
     validateInput(event.target, true);
     validateWorkers(true);

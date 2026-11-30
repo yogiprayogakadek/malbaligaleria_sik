@@ -26,7 +26,7 @@
     @if($revision = $requested->get('workers'))
       <x-revision-field :revision="$revision" label="Penanggung Jawab / Daftar Kerja">
         @php $workers = old('workers', $permit->workers->map->only(['name', 'identity_number'])->all()); @endphp
-        <div class="work-worker-list" id="revisionWorkerList">@foreach($workers as $index => $worker)<div class="work-worker-row" data-worker-row><span class="work-worker-number">{{ $loop->iteration }}</span><label><span class="sr-only">Nama penanggung jawab atau pekerja</span><input name="workers[{{ $index }}][name]" value="{{ $worker['name'] ?? '' }}" maxlength="120" placeholder="Nama lengkap"></label><label><span class="sr-only">Nomor ID</span><input name="workers[{{ $index }}][identity_number]" value="{{ $worker['identity_number'] ?? '' }}" maxlength="50" placeholder="Nomor ID (opsional)"></label><button type="button" class="work-worker-remove" data-remove-worker aria-label="Hapus pekerja"><svg><use href="#i-trash"/></svg></button></div>@endforeach</div>
+        <div class="work-worker-list" id="revisionWorkerList">@foreach($workers as $index => $worker)<div class="work-worker-row" data-worker-row><span class="work-worker-number">{{ $loop->iteration }}</span><label><span class="sr-only">Nama penanggung jawab atau pekerja</span><input name="workers[{{ $index }}][name]" value="{{ $worker['name'] ?? '' }}" maxlength="120" placeholder="Nama lengkap"></label><label><span class="sr-only">Nomor ID</span><input name="workers[{{ $index }}][identity_number]" value="{{ $worker['identity_number'] ?? '' }}" inputmode="numeric" pattern="[0-9]*" maxlength="50" placeholder="Nomor ID (opsional)"></label><button type="button" class="work-worker-remove" data-remove-worker aria-label="Hapus pekerja"><svg><use href="#i-trash"/></svg></button></div>@endforeach</div>
         <button type="button" class="btn-secondary btn-sm" id="revisionAddWorker"><svg><use href="#i-plus"/></svg>Tambah pekerja</button>
       </x-revision-field>
     @endif
@@ -130,6 +130,7 @@
     const inputs = row.querySelectorAll('input');
     inputs[0].name = `workers[${index}][name]`;
     inputs[1].name = `workers[${index}][identity_number]`;
+    inputs[1].value = inputs[1].value.replace(/\D+/g, '');
     row.querySelector('[data-remove-worker]').disabled = rows.length === 1;
   });
   add.addEventListener('click', () => {
@@ -137,7 +138,7 @@
     const row = document.createElement('div');
     row.className = 'work-worker-row';
     row.dataset.workerRow = '';
-    row.innerHTML = '<span class="work-worker-number"></span><label><span class="sr-only">Nama penanggung jawab atau pekerja</span><input maxlength="120" placeholder="Nama lengkap"></label><label><span class="sr-only">Nomor ID</span><input maxlength="50" placeholder="Nomor ID (opsional)"></label><button type="button" class="work-worker-remove" data-remove-worker aria-label="Hapus pekerja"><svg><use href="#i-trash"/></svg></button>';
+    row.innerHTML = '<span class="work-worker-number"></span><label><span class="sr-only">Nama penanggung jawab atau pekerja</span><input maxlength="120" placeholder="Nama lengkap"></label><label><span class="sr-only">Nomor ID</span><input inputmode="numeric" pattern="[0-9]*" maxlength="50" placeholder="Nomor ID (opsional)"></label><button type="button" class="work-worker-remove" data-remove-worker aria-label="Hapus pekerja"><svg><use href="#i-trash"/></svg></button>';
     list.appendChild(row);
     sync();
     row.querySelector('input').focus();
@@ -147,6 +148,9 @@
     if (!button || list.querySelectorAll('[data-worker-row]').length === 1) return;
     button.closest('[data-worker-row]').remove();
     sync();
+  });
+  list.addEventListener('input', event => {
+    if (event.target.name.endsWith('[identity_number]')) event.target.value = event.target.value.replace(/\D+/g, '');
   });
   sync();
 })();

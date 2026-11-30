@@ -62,6 +62,8 @@ class WorkPermitTest extends TestCase
             ->assertSee('data-wizard-step="1"', false)
             ->assertSee('data-wizard-step="4"', false)
             ->assertSee('Nomor ID (Opsional)')
+            ->assertSee('inputmode="numeric" pattern="[0-9]*"', false)
+            ->assertSee("replace(/\\D+/g, '')", false)
             ->assertSee('General Cleaning')
             ->assertSee('Sebar Flyer')
             ->assertSee('Stock Opname')
@@ -123,6 +125,7 @@ class WorkPermitTest extends TestCase
         $this->assertSame('Kontraktor Pengujian', $permit->contractor_name);
         $this->assertSame('Tenant Pengujian', $permit->tenant_name);
         $this->assertCount(2, $permit->workers);
+        $this->assertSame('000001', $permit->workers->first()->identity_number);
         $this->assertNull($permit->workers->last()->identity_number);
         $this->assertSame(['inside_store', 'outside_store'], $permit->work_schedules);
         $this->assertFalse($permit->security_deposit);
@@ -133,6 +136,20 @@ class WorkPermitTest extends TestCase
             ->assertOk()
             ->assertSee($permit->permit_number)
             ->assertSee('2 orang');
+    }
+
+    public function test_work_permit_rejects_a_non_numeric_worker_identity_number(): void
+    {
+        Storage::fake('local');
+        $data = $this->validData();
+        $data['workers'][0]['identity_number'] = 'ID-001';
+
+        $this->post(route('work-permits.store'), $data)
+            ->assertSessionHasErrors([
+                'workers.0.identity_number' => 'Nomor ID hanya boleh berisi angka.',
+            ]);
+
+        $this->assertDatabaseCount('work_permits', 0);
     }
 
     public function test_success_page_requires_a_valid_signature_and_random_token(): void
@@ -1225,7 +1242,7 @@ class WorkPermitTest extends TestCase
             'applicant_phone' => '081234567890',
             'applicant_email' => 'pemohon@example.test',
             'workers' => [
-                ['name' => 'Pekerja Pertama', 'identity_number' => 'ID-001'],
+                ['name' => 'Pekerja Pertama', 'identity_number' => '000001'],
                 ['name' => 'Pekerja Kedua', 'identity_number' => ''],
             ],
             'work_location' => 'Unit GF-12',

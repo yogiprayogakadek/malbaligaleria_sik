@@ -61,7 +61,7 @@ class SavePermitDraftRequest extends FormRequest
             'contractor_name' => ['nullable', 'string', 'max:150'],
             'workers' => ['nullable', 'array', 'max:50'],
             'workers.*.name' => ['nullable', 'string', 'max:120'],
-            'workers.*.identity_number' => ['nullable', 'string', 'max:50'],
+            'workers.*.identity_number' => ['nullable', 'string', 'max:50', 'regex:/^[0-9]+$/'],
             'work_schedules' => ['nullable', 'array', 'max:2'],
             'work_schedules.*' => ['string', 'distinct', Rule::in(['inside_store', 'outside_store'])],
             'work_location' => ['nullable', 'string', 'max:180'],
@@ -75,6 +75,13 @@ class SavePermitDraftRequest extends FormRequest
             'is_atm_repair' => ['nullable', 'boolean'],
             'needs_water' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'workers.*.identity_number.regex' => 'Nomor ID hanya boleh berisi angka.',
         ];
     }
 

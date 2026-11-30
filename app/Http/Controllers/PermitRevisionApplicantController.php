@@ -481,7 +481,7 @@ class PermitRevisionApplicantController extends Controller
                 if (! collect(is_array($value) ? $value : [])->contains(fn (mixed $worker): bool => is_array($worker) && filled($worker['name'] ?? null))) {
                     $fail('Isi minimal satu nama penanggung jawab atau pekerja.');
                 }
-            }], 'workers.*.name' => ['nullable', 'string', 'min:2', 'max:120'], 'workers.*.identity_number' => ['nullable', 'string', 'max:50', 'regex:/^[A-Za-z0-9.\/\-\s]+$/']],
+            }], 'workers.*.name' => ['nullable', 'string', 'min:2', 'max:120'], 'workers.*.identity_number' => ['nullable', 'string', 'max:50', 'regex:/^[0-9]+$/']],
             'work_schedules' => ['work_schedules' => ['required', 'array', 'min:1', 'max:2'], 'work_schedules.*' => ['required', 'distinct', Rule::in(['inside_store', 'outside_store'])]],
             'work_location' => ['work_location' => ['required', 'string', 'min:2', 'max:180']],
             'work_category' => ['work_category' => ['required', Rule::exists('work_permit_categories', 'code')->where(fn ($query) => $query->where('is_active', true)->whereNotIn('code', WorkPermit::SEPARATE_EVENT_CATEGORIES))]],
@@ -499,7 +499,9 @@ class PermitRevisionApplicantController extends Controller
         foreach ($fields as $field) {
             $rules += $rulesByField[$field] ?? [];
         }
-        $validator = validator($request->all(), $rules);
+        $validator = validator($request->all(), $rules, [
+            'workers.*.identity_number.regex' => 'Nomor ID hanya boleh berisi angka.',
+        ]);
         $validator->after(function ($validator) use ($request, $permit, $fields): void {
             $value = function (string $key, mixed $current) use ($request, $fields): mixed {
                 $revisionField = in_array($key, ['other_work_type', 'other_work_description', 'includes_loading_material', 'is_rooftop_work', 'rooftop_network_type', 'is_atm_repair'], true)

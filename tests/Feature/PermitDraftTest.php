@@ -47,7 +47,7 @@ class PermitDraftTest extends TestCase
         $this->postJson(route('permit-drafts.store', 'work'), [
             'contractor_name' => 'Kontraktor Draft',
             'workers' => [
-                ['name' => 'Pekerja Satu', 'identity_number' => 'ID-100'],
+                ['name' => 'Pekerja Satu', 'identity_number' => '000100'],
                 ['name' => '', 'identity_number' => ''],
             ],
             'work_schedules' => ['outside_store'],
@@ -64,11 +64,22 @@ class PermitDraftTest extends TestCase
             ->assertOk()
             ->assertSee('value="Kontraktor Draft"', false)
             ->assertSee('value="Pekerja Satu"', false)
-            ->assertSee('value="ID-100"', false)
+            ->assertSee('value="000100"', false)
             ->assertSee('name="other_work_type" value="rooftop" checked', false)
             ->assertSee('id="includes_loading_material" type="checkbox" name="includes_loading_material" value="1" checked', false)
             ->assertSee('const restoredStep = Math.min(4', false)
             ->assertDontSee('name="consent" value="1" checked', false);
+    }
+
+    public function test_work_draft_rejects_a_non_numeric_worker_identity_number(): void
+    {
+        $this->postJson(route('permit-drafts.store', 'work'), [
+            'workers' => [
+                ['name' => 'Pekerja Satu', 'identity_number' => 'ID-100'],
+            ],
+        ])->assertUnprocessable()->assertJsonValidationErrors([
+            'workers.0.identity_number' => 'Nomor ID hanya boleh berisi angka.',
+        ]);
     }
 
     public function test_event_draft_restores_all_five_steps_without_terms_or_submission_token(): void
