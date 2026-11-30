@@ -235,7 +235,7 @@
   }
 
   .qr-mark { position: relative; display: block; width: 90px; height: 90px; margin: 0 auto; }
-  .qr-image { display: block; width: 90px; height: 90px; }
+  .qr-image { position: absolute; top: 0; left: 0; display: block; width: 90px; height: 90px; }
   .qr-logo { position: absolute; top: 26px; left: 26px; display: block; width: 38px; height: 38px; border-radius: 50%; background: #ffffff; }
   .qr-logo img { display: block; width: 32px; height: 24px; margin: 7px 3px 0; }
   .qr-copy { width: auto; margin-top: 6px; color: #475569; font-size: 6.8pt; line-height: 1.38; text-align: center; }
@@ -249,7 +249,7 @@
   }
   .signature-date { margin: 0 0 6px; color: #475569; font-size: 7.4pt; }
   .validator-qr-mark { position: relative; display: block; width: 72px; height: 72px; margin: 0 auto; }
-  .validator-qr-image { display: block; width: 72px; height: 72px; }
+  .validator-qr-image { position: absolute; top: 0; left: 0; display: block; width: 72px; height: 72px; }
   .validator-qr-logo { position: absolute; top: 22px; left: 22px; display: block; width: 28px; height: 28px; border-radius: 50%; background: #ffffff; }
   .validator-qr-logo img { display: block; width: 24px; height: 18px; margin: 5px 2px 0; }
   .signature-name { margin-top: 6px; color: #0f172a; font-size: 7.8pt; font-weight: 700; }

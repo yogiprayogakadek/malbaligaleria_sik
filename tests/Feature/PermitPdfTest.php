@@ -244,9 +244,11 @@ class PermitPdfTest extends TestCase
         $this->assertStringContainsString("font-family: 'DejaVu Sans'", $styles);
         $this->assertStringContainsString('width: 154mm; opacity: .05', $styles);
         $this->assertStringContainsString('.qr-logo', $styles);
+        $this->assertStringContainsString('.qr-image { position: absolute; top: 0; left: 0;', $styles);
         $this->assertStringContainsString('top: 26px; left: 26px', $styles);
         $this->assertStringContainsString('border-radius: 50%; background: #ffffff', $styles);
         $this->assertStringContainsString('.validator-qr-mark', $styles);
+        $this->assertStringContainsString('.validator-qr-image { position: absolute; top: 0; left: 0;', $styles);
         $this->assertStringContainsString('.validator-qr-logo', $styles);
     }
 
