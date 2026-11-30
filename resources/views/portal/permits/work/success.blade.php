@@ -5,45 +5,53 @@
 
 @section('content')
 <div class="page-wrap page-wrap--narrow">
-  <div class="success-screen">
-    <div class="success-icon-wrap"><div class="success-icon-ring"></div><div class="success-icon-core"><svg width="32" height="32" fill="none" stroke="#fff" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="6 12 10 16 18 8"/></svg></div></div>
-    <h1 class="success-title">Permohonan Izin Kerja Terkirim</h1>
-    <p class="success-sub">Data kontraktor, pekerja, dan dokumen identitas telah tercatat dan menunggu pemeriksaan pengelola gedung.</p>
+  @php
+    $statusUrl = route('work-permits.status', $permit->applicant_token);
+    $details = [
+      ['label' => 'Kontraktor / Vendor', 'value' => $permit->contractor_name],
+      ['label' => 'Tenant', 'value' => $permit->tenant_name ?: '-'],
+      ['label' => 'Penanggung Jawab', 'value' => $permit->applicant_name],
+      ['label' => 'Lokasi', 'value' => $permit->work_location],
+      ['label' => 'Kategori', 'value' => $permit->work_category_label],
+      ['label' => 'Divisi Pemeriksa', 'value' => $permit->assigned_division === 'MEP' ? 'Engineering' : $permit->assigned_division],
+      ['label' => 'Jumlah Pekerja', 'value' => $permit->workers->count() . ' orang'],
+      ['label' => 'Periode', 'value' => $permit->start_date->format('d M Y') . ' s.d. ' . $permit->end_date->format('d M Y')],
+      ['label' => 'Status', 'html' => '<span class="badge-status badge-status--pending">Menunggu Verifikasi</span>'],
+    ];
+  @endphp
 
-    <div class="permit-ref-card"><div class="permit-ref-label">Nomor Permohonan</div><div class="permit-ref-number" id="refNumber">{{ $permit->permit_number }}</div><button type="button" class="permit-ref-copy" id="copyRefBtn"><svg width="15" height="15"><use href="#i-file"/></svg><span>Salin</span></button></div>
+  <x-applicant-submission-receipt
+    title="Permohonan Izin Kerja Terkirim"
+    subtitle="Data kontraktor, pekerja, dan dokumen identitas telah tercatat dan menunggu pemeriksaan pengelola gedung."
+    reference-label="Nomor Permohonan"
+    :reference="$permit->permit_number"
+    :status-url="$statusUrl"
+    :details="$details">
 
-    <div class="success-detail-grid">
-      <div class="success-detail-item"><span class="sdl">Kontraktor / Vendor</span><span class="sdv">{{ $permit->contractor_name }}</span></div>
-      <div class="success-detail-item"><span class="sdl">Tenant</span><span class="sdv">{{ $permit->tenant_name ?: '-' }}</span></div>
-      <div class="success-detail-item"><span class="sdl">Penanggung Jawab</span><span class="sdv">{{ $permit->applicant_name }}</span></div>
-      <div class="success-detail-item"><span class="sdl">Lokasi</span><span class="sdv">{{ $permit->work_location }}</span></div>
-      <div class="success-detail-item"><span class="sdl">Kategori</span><span class="sdv">{{ $permit->work_category_label }}</span></div>
-      <div class="success-detail-item"><span class="sdl">Divisi Pemeriksa</span><span class="sdv">{{ $permit->assigned_division === 'MEP' ? 'Engineering' : $permit->assigned_division }}</span></div>
-      <div class="success-detail-item"><span class="sdl">Jumlah Pekerja</span><span class="sdv">{{ $permit->workers->count() }} orang</span></div>
-      <div class="success-detail-item"><span class="sdl">Periode</span><span class="sdv">{{ $permit->start_date->format('d M Y') }} s.d. {{ $permit->end_date->format('d M Y') }}</span></div>
-      <div class="success-detail-item"><span class="sdl">Status</span><span class="sdv badge-status badge-status--pending">Menunggu Verifikasi</span></div>
+    <div class="permit-alert permit-alert--info" style="margin-bottom: 12px;" role="status">
+      <svg width="20" height="20"><use href="#i-info"/></svg>
+      <div>
+        <strong>Simpan nomor permohonan</strong>
+        <p style="margin: 2px 0 0;">Pengelola gedung akan memeriksa jadwal, daftar pekerja, dan dokumen yang diajukan.</p>
+      </div>
     </div>
 
-    <div class="success-info-box"><svg width="20" height="20"><use href="#i-info"/></svg><div><strong>Simpan nomor permohonan</strong><p>Pengelola gedung akan memeriksa jadwal, daftar pekerja, dan dokumen yang diajukan.</p></div></div>
-    <div class="success-info-box"><svg width="20" height="20"><use href="#i-lock"/></svg><div><strong>Simpan tautan status pribadi</strong>
-      @if($permit->assigned_division === 'MEP')
-        <p>Tautan acak ini diperlukan pemohon tanpa akun untuk mengikuti perkembangan permohonan dan mengunggah bukti deposit jika diminta.</p>
-      @else
-        <p>Tautan acak ini diperlukan pemohon tanpa akun untuk mengikuti perkembangan permohonan.</p>
-      @endif
-    </div></div>
-    <div class="success-actions"><a href="{{ route('work-permits.status', $permit->applicant_token) }}" class="btn-primary">Buka Status Permohonan</a><a href="{{ route('portal.dashboard') }}" class="btn-secondary">Kembali ke Beranda</a></div>
-  </div>
+    <div class="permit-alert permit-alert--warning" style="margin-bottom: 18px;" role="status">
+      <svg width="20" height="20"><use href="#i-lock"/></svg>
+      <div>
+        <strong>Simpan tautan status pribadi</strong>
+        @if($permit->assigned_division === 'MEP')
+          <p style="margin: 2px 0 0;">Tautan acak ini diperlukan pemohon tanpa akun untuk mengikuti perkembangan permohonan dan mengunggah bukti deposit jika diminta.</p>
+        @else
+          <p style="margin: 2px 0 0;">Tautan acak ini diperlukan pemohon tanpa akun untuk mengikuti perkembangan permohonan.</p>
+        @endif
+      </div>
+    </div>
+
+    <div class="page-actions">
+      <a href="{{ $statusUrl }}" class="btn-primary">Buka Status Permohonan</a>
+      <a href="{{ route('portal.dashboard') }}" class="btn-secondary">Kembali ke Beranda</a>
+    </div>
+  </x-applicant-submission-receipt>
 </div>
 @endsection
-
-@push('scripts')
-<script nonce="{{ request()->attributes->get('csp_nonce') }}">
-document.getElementById('copyRefBtn')?.addEventListener('click', async () => {
-  const reference = document.getElementById('refNumber')?.textContent.trim();
-  if (!reference) return;
-  try { await navigator.clipboard.writeText(reference); window.showToast?.('Nomor permohonan disalin.'); }
-  catch { window.prompt('Salin nomor permohonan:', reference); }
-});
-</script>
-@endpush

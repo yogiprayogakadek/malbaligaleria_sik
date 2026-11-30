@@ -30,12 +30,14 @@
     </div>
   @endif
 
-  <x-permit-preparation duration="5-10 menit" validity="Maksimal 3 hari kalender" :documents="['KTP atau SIM penanggung jawab']" />
+  <x-permit-type-switcher active="loading" />
 
-  <form id="loadingForm" action="{{ route('loading.store') }}" method="POST"
-        enctype="multipart/form-data" novalidate data-permit-draft
-        data-draft-save-url="{{ route('permit-drafts.store', 'loading') }}"
-        data-draft-clear-url="{{ route('permit-drafts.destroy', 'loading') }}">
+  <div class="permit-form-workspace">
+    <div class="permit-form-main">
+      <form id="loadingForm" action="{{ route('loading.store') }}" method="POST"
+            enctype="multipart/form-data" novalidate data-permit-draft
+            data-draft-save-url="{{ route('permit-drafts.store', 'loading') }}"
+            data-draft-clear-url="{{ route('permit-drafts.destroy', 'loading') }}">
     @csrf
     <input type="hidden" name="submission_token" value="{{ old('submission_token', $submissionToken) }}">
     <input type="hidden" name="draft_step" id="draftStep" value="{{ old('draft_step', data_get($draft, 'draft_step', 1)) }}">
@@ -232,11 +234,11 @@
             <svg class="pf-icon"><use href="#i-clock"/></svg>
             <input id="movement_time" name="movement_time" type="time"
                    value="{{ old('movement_time', data_get($draft, 'movement_time', '22:00')) }}"
-                   min="22:00" max="11:00" step="60"
+                   min="22:00" max="10:00" step="60"
                    data-validate="movement_time"
                    aria-describedby="hint-movement_time err-movement_time" required>
           </div>
-          <span class="pf-hint" id="hint-movement_time">Diizinkan pukul 22.00 sampai 11.00 WITA keesokan harinya.</span>
+          <span class="pf-hint" id="hint-movement_time">Diizinkan pukul 22.00 sampai 10.00 WITA keesokan harinya.</span>
           <span class="pf-error" id="err-movement_time" role="alert" aria-live="polite">{{ $errors->first('movement_time') }}</span>
         </div>
 
@@ -388,10 +390,10 @@
           <button type="button" class="review-edit-link" data-goto-step="1">Ubah</button>
         </div>
         <dl class="review-dl">
-          <dt>Nama Tenant</dt><dd id="rv-tenant_name">—</dd>
-          <dt>Nama PIC</dt><dd id="rv-applicant_name">—</dd>
-          <dt>Nomor HP</dt><dd id="rv-applicant_phone">—</dd>
-          <dt>Email</dt><dd id="rv-applicant_email">—</dd>
+          <dt>Nama Tenant</dt><dd id="rv-tenant_name">-</dd>
+          <dt>Nama PIC</dt><dd id="rv-applicant_name">-</dd>
+          <dt>Nomor HP</dt><dd id="rv-applicant_phone">-</dd>
+          <dt>Email</dt><dd id="rv-applicant_email">-</dd>
         </dl>
       </div>
 
@@ -403,9 +405,9 @@
           <button type="button" class="review-edit-link" data-goto-step="2">Ubah</button>
         </div>
         <dl class="review-dl">
-          <dt>Arah</dt><dd id="rv-direction">—</dd>
-          <dt>Jumlah Barang</dt><dd id="rv-item_count">—</dd>
-          <dt>Keterangan</dt><dd id="rv-item_description">—</dd>
+          <dt>Arah</dt><dd id="rv-direction">-</dd>
+          <dt>Jumlah Barang</dt><dd id="rv-item_count">-</dd>
+          <dt>Keterangan</dt><dd id="rv-item_description">-</dd>
         </dl>
       </div>
 
@@ -416,9 +418,9 @@
           <button type="button" class="review-edit-link" data-goto-step="3">Ubah</button>
         </div>
         <dl class="review-dl">
-          <dt id="rv-movement_time_label">Waktu Loading / Unloading</dt><dd id="rv-movement_time">—</dd>
-          <dt>Tanggal Mulai</dt><dd id="rv-start_date">—</dd>
-          <dt>Tanggal Selesai</dt><dd id="rv-end_date">—</dd>
+          <dt id="rv-movement_time_label">Waktu Loading / Unloading</dt><dd id="rv-movement_time">-</dd>
+          <dt>Tanggal Mulai</dt><dd id="rv-start_date">-</dd>
+          <dt>Tanggal Selesai</dt><dd id="rv-end_date">-</dd>
         </dl>
       </div>
 
@@ -430,12 +432,12 @@
           <button type="button" class="review-edit-link" data-goto-step="4">Ubah</button>
         </div>
         <dl class="review-dl">
-          <dt>Jenis Dokumen</dt><dd id="rv-id_doc_type">—</dd>
-          {{-- <dt>Surat Izin / Perintah</dt><dd id="rv-instruction_letter">—</dd> --}}
+          <dt>Jenis Dokumen</dt><dd id="rv-id_doc_type">-</dd>
+          {{-- <dt>Surat Izin / Perintah</dt><dd id="rv-instruction_letter">-</dd> --}}
         </dl>
         <div class="review-doc-preview" id="rv-doc-preview" hidden>
           <svg><use href="#i-shield-check"/></svg>
-          <span id="rv-doc-name">—</span>
+          <span id="rv-doc-name">-</span>
         </div>
       </div>
 
@@ -477,7 +479,22 @@
       </button>
     </div>
 
-  </form>
+      </form>
+    </div>
+
+    <aside class="permit-context-rail" aria-label="Ringkasan ketentuan loading">
+      <h2>Panduan Pengajuan</h2>
+      <ul class="permit-context-list">
+        <li><svg><use href="#i-clock"/></svg><span>Estimasi pengisian: 5-10 menit</span></li>
+        <li><svg><use href="#i-calendar"/></svg><span>Masa berlaku: Maksimal 3 hari kalender</span></li>
+        <li><svg><use href="#i-shield-check"/></svg><span>Lampiran wajib: KTP atau SIM penanggung jawab (JPG, PNG, atau WebP)</span></li>
+        <li><svg><use href="#i-check"/></svg><span>Divisi pemeriksa: Tenant Relationship (TR)</span></li>
+      </ul>
+      <div style="padding-top: 12px; border-top: 1px solid var(--c-border); font-size: var(--text-xs); color: var(--c-text-2);">
+        Jam operasional loading/unloading barang berlaku pukul <strong>22.00 - 10.00 WITA</strong>.
+      </div>
+    </aside>
+  </div>
 </div>
 <x-form-presence-tracker type="loading" />
 @endsection
@@ -553,10 +570,10 @@
 
     const [hours, minutes] = movementInput.value.split(':').map(Number);
     const totalMinutes = (hours * 60) + minutes;
-    if (totalMinutes > (11 * 60) && totalMinutes < (22 * 60)) {
+    if (totalMinutes > (10 * 60) && totalMinutes < (22 * 60)) {
       movementInput.value = '22:00';
       const hint = document.getElementById('hint-movement_time');
-      if (hint) hint.textContent = 'Waktu disesuaikan ke 22.00 WITA. Pilihan yang tersedia adalah pukul 22.00 sampai 11.00 keesokan harinya.';
+      if (hint) hint.textContent = 'Waktu disesuaikan ke 22.00 WITA. Pilihan yang tersedia adalah pukul 22.00 sampai 10.00 keesokan harinya.';
       validateField(movementInput);
     }
   }
@@ -802,8 +819,8 @@
       const [hours, minutes] = v.split(':').map(Number);
       const totalMinutes = (hours * 60) + minutes;
 
-      return totalMinutes > (11 * 60) && totalMinutes < (22 * 60)
-        ? 'Waktu hanya diizinkan pukul 22.00 sampai 11.00 WITA.'
+      return totalMinutes > (10 * 60) && totalMinutes < (22 * 60)
+        ? 'Waktu hanya diizinkan pukul 22.00 sampai 10.00 WITA.'
         : null;
     },
     'start_date':       v => !v ? 'Tanggal mulai wajib diisi.' : new Date(v + 'T00:00:00') < new Date(new Date().toDateString()) ? 'Tanggal tidak boleh sebelum hari ini.' : null,
@@ -896,7 +913,7 @@
   // Populate review fields when entering step 4
   function populateReview() {
     const directionMap = { in: 'Barang Masuk', out: 'Barang Keluar', both: 'Masuk & Keluar' };
-    const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val || '—'; };
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val || '-'; };
 
     set('rv-tenant_name',     document.getElementById('tenant_name')?.value);
     set('rv-applicant_name',  document.getElementById('applicant_name')?.value);
@@ -905,28 +922,28 @@
     set('rv-applicant_email', email || '-');
 
     const dirVal = document.querySelector('[name="direction"]:checked')?.value;
-    set('rv-direction', dirVal ? directionMap[dirVal] : '—');
+    set('rv-direction', dirVal ? directionMap[dirVal] : '-');
     const movementLabels = { in: 'Waktu Unloading', out: 'Waktu Loading', both: 'Waktu Loading & Unloading' };
     set('rv-movement_time_label', movementLabels[dirVal] || 'Waktu Loading / Unloading');
     const movementTime = document.getElementById('movement_time')?.value;
-    set('rv-movement_time', movementTime ? `${movementTime} WITA` : '—');
+    set('rv-movement_time', movementTime ? `${movementTime} WITA` : '-');
 
     const startDate = document.getElementById('start_date')?.value;
     const endDate   = document.getElementById('end_date')?.value;
-    const fmtDate = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
+    const fmtDate = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '-';
     set('rv-start_date', fmtDate(startDate));
     set('rv-end_date',   fmtDate(endDate));
 
     const count = document.getElementById('item_count')?.value;
     const unit  = document.getElementById('item_unit')?.value || 'koli';
-    set('rv-item_count', count ? `${count} ${unit}` : '—');
+    set('rv-item_count', count ? `${count} ${unit}` : '-');
 
     const desc = document.getElementById('item_description')?.value;
     set('rv-item_description', desc || '-');
 
     const docType = document.querySelector('[name="id_doc_type"]:checked')?.value;
-    set('rv-id_doc_type', docType ? docType.toUpperCase() : '—');
-    // set('rv-instruction_letter', document.getElementById('instruction_letter')?.files[0]?.name || '—');
+    set('rv-id_doc_type', docType ? docType.toUpperCase() : '-');
+    // set('rv-instruction_letter', document.getElementById('instruction_letter')?.files[0]?.name || '-');
 
     const docFile = fileInput?.files[0];
     const docPreview = document.getElementById('rv-doc-preview');

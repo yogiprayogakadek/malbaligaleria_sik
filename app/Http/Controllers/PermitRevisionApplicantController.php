@@ -444,8 +444,8 @@ class PermitRevisionApplicantController extends Controller
             }
             if (in_array('movement_time', $fields, true) && preg_match('/^(\d{2}):(\d{2})$/', (string) $request->input('movement_time'), $matches)) {
                 $minutes = ((int) $matches[1] * 60) + (int) $matches[2];
-                if ($minutes > 660 && $minutes < 1320) {
-                    $validator->errors()->add('movement_time', 'Waktu hanya diizinkan pukul 22.00 sampai 11.00 WITA.');
+                if ($minutes > 600 && $minutes < 1320) {
+                    $validator->errors()->add('movement_time', 'Waktu hanya diizinkan pukul 22.00 sampai 10.00 WITA.');
                 }
             }
         });

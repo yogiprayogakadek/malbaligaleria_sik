@@ -1,0 +1,523 @@
+/* Portal Top Tracker & Service Launcher */
+.portal-hero-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(290px, 1fr);
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.portal-quick-tracker {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px 22px;
+  border: 1px solid var(--c-border-md);
+  border-radius: var(--r-md);
+  background: var(--c-surface-subtle);
+}
+
+.portal-quick-tracker h2 {
+  margin: 0 0 4px;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--c-text-1);
+}
+
+.portal-quick-tracker p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--c-text-2);
+}
+
+.portal-service-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.portal-service-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid var(--c-border-md);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  transition: border-color var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard);
+}
+
+.portal-service-row:hover {
+  border-color: var(--c-accent-dk);
+  background: var(--c-surface-subtle);
+}
+
+.portal-service-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-md);
+  background: var(--c-accent-bg);
+  border: 1px solid var(--c-accent-border);
+  color: var(--c-accent-dk);
+}
+
+.portal-service-body h3 {
+  margin: 0 0 4px;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--c-text-1);
+}
+
+.portal-service-body p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--c-text-2);
+}
+
+.portal-service-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.portal-service-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  background: var(--c-surface-subtle);
+  border: 1px solid var(--c-border);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--c-text-2);
+}
+
+.portal-service-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--c-border-control);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-text-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.portal-service-row:hover .portal-service-cta {
+  background: var(--c-accent-dk);
+  border-color: var(--c-accent-dk);
+  color: #ffffff;
+}
+
+@media (max-width: 900px) {
+  .portal-hero-workspace {
+    grid-template-columns: 1fr;
+  }
+  .portal-service-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .portal-service-cta {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+
+/* 2-Column Stepped Form Workspace + Sticky Context Rail */
+.permit-form-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(290px, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.permit-form-main {
+  min-width: 0;
+}
+
+.permit-context-rail {
+  position: sticky;
+  top: 76px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid var(--c-border-md);
+  border-radius: var(--r-md);
+  background: var(--c-surface-subtle);
+}
+
+.permit-context-rail h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--c-text-1);
+}
+
+.permit-context-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.permit-context-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--c-text-2);
+}
+
+.permit-context-list svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--c-success);
+}
+
+.permit-type-switcher {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  margin-bottom: 20px;
+  border: 1px solid var(--c-border-md);
+  border-radius: var(--r-md);
+  background: var(--c-surface-subtle);
+}
+
+.permit-type-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  color: var(--c-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+}
+
+.permit-type-tab:hover {
+  color: var(--c-text-1);
+  background: var(--c-surface);
+}
+
+.permit-type-tab.is-active {
+  background: var(--c-accent-dk);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+@media (max-width: 960px) {
+  .permit-form-workspace {
+    grid-template-columns: 1fr;
+  }
+  .permit-context-rail {
+    position: static;
+    order: -1;
+  }
+  .permit-type-switcher {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Applicant Submission Receipt & Lifecycle Hub (Mockup Baru B) */
+.lifecycle-header-card {
+  padding: 20px 22px;
+  margin-bottom: 18px;
+  border: 1px solid var(--c-border-md);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+
+.lifecycle-header-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.lifecycle-stepper {
+  list-style: none;
+  margin: 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--c-border);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lifecycle-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lifecycle-step-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--c-border-control);
+  background: var(--c-surface);
+  color: var(--c-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  flex: none;
+}
+
+.lifecycle-step.is-done .lifecycle-step-dot {
+  background: var(--c-success);
+  border-color: var(--c-success);
+  color: #ffffff;
+}
+
+.lifecycle-step.is-active .lifecycle-step-dot {
+  background: var(--c-accent-bg);
+  border-color: var(--c-accent-dk);
+  color: var(--c-accent-ink);
+}
+
+.lifecycle-step.is-danger .lifecycle-step-dot {
+  background: var(--c-danger-bg);
+  border-color: var(--c-danger);
+  color: var(--c-danger);
+}
+
+.lifecycle-step-copy {
+  min-width: 0;
+}
+
+.lifecycle-step-copy strong {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--c-text-1);
+}
+
+.lifecycle-step-copy span {
+  display: block;
+  font-size: 0.6875rem;
+  color: var(--c-text-2);
+}
+
+@media (max-width: 760px) {
+  .lifecycle-stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Tenant Status Two-Column Layout */
+.tenant-status-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+
+@media (max-width: 920px) {
+  .tenant-status-grid {
+    grid-template-columns: 1fr;
+  }
+  .tenant-status-pass-col {
+    order: -1;
+  }
+}
+
+/* Priority Action Card (Deposit / Revision) */
+.priority-action-card {
+  padding: 20px 22px;
+  margin-bottom: 18px;
+  border: 1px solid var(--c-warning-border);
+  border-radius: var(--r-md);
+  background: #fffdf7;
+}
+
+.priority-action-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--c-warning-border);
+}
+
+.priority-action-head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--c-text-1);
+}
+
+/* Approved Digital Gate Pass Card */
+.gate-pass-card {
+  padding: 20px 22px;
+  border: 1px solid var(--c-success-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+
+.gate-pass-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  margin: -20px -22px 16px;
+  border-bottom: 1px solid var(--c-success-border);
+  border-top-left-radius: var(--r-md);
+  border-top-right-radius: var(--r-md);
+  background: var(--c-success-bg);
+  color: var(--c-success);
+}
+
+.gate-pass-banner strong {
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+
+.gate-pass-code-box {
+  text-align: center;
+  padding: 16px;
+  margin-bottom: 14px;
+  border: 1px solid var(--c-border-md);
+  border-radius: var(--r-sm);
+  background: var(--c-surface-subtle);
+}
+
+.gate-pass-code-label {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c-text-2);
+}
+
+.gate-pass-code-value {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--c-text-1);
+}
+
+.gate-pass-qr {
+  width: 148px;
+  height: 148px;
+  margin: 12px auto 4px;
+  padding: 8px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  background: #ffffff;
+}
+
+.gate-pass-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Submission Receipt Card */
+.receipt-card {
+  padding: 26px 28px;
+  border: 1px solid var(--c-border-md);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+}
+
+.receipt-ref-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  margin: 18px 0;
+  border: 1px solid var(--c-border-control);
+  border-radius: var(--r-md);
+  background: var(--c-surface-subtle);
+}
+
+.receipt-ref-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Human-Readable Chronological Timeline */
+.human-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.human-timeline li {
+  position: relative;
+  padding: 0 0 16px 24px;
+  border-left: 1px solid var(--c-border-md);
+  margin-left: 7px;
+}
+
+.human-timeline li:last-child {
+  padding-bottom: 0;
+  border-left-color: transparent;
+}
+
+.human-timeline li::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c-accent-dk);
+  border: 2px solid var(--c-surface);
+}
+
+.human-timeline time {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--c-text-2);
+}
+
+.human-timeline strong {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--c-text-1);
+}
+
+.human-timeline p {
+  margin: 4px 0 0;
+  font-size: var(--text-sm);
+  color: var(--c-text-2);
+}

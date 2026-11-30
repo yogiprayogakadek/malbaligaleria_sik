@@ -7,10 +7,6 @@
   <meta name="apple-mobile-web-app-title" content="MBG Staff">
 @endpush
 
-@push('styles')
-  <link rel="stylesheet" href="{{ asset('validator.css') }}">
-@endpush
-
 @section('body')
 @php
   $isSecretary = Auth::user()->isSecretary();
@@ -54,7 +50,7 @@
   $notificationHeading = $isSecretary ? 'Pemberitahuan Permohonan' : 'Pemberitahuan ' . $validatorDivisionLabel;
   $queueLinkLabel = $isSecretary ? 'Lihat semua permohonan' : 'Lihat antrean pemeriksaan';
 @endphp
-<div class="app-shell" id="appShell" data-desktop-sidebar
+<div class="app-shell sidebar-expanded" id="appShell" data-desktop-sidebar
      data-validator-realtime="{{ Auth::id() }}"
      data-unread-count="{{ $unreadCount ?? 0 }}"
      data-pending-category="{{ $pendingCategory }}"
@@ -66,46 +62,57 @@
      data-push-destroy-url="{{ route($validatorPushDestroyRoute) }}">
   <aside class="desktop-sidebar" id="desktopSidebar" aria-label="Navigasi {{ $staffRoleLabel }}">
     <a href="{{ route($validatorIndexRoute) }}" class="sidebar-logo" aria-label="Dashboard {{ $staffRoleLabel }}">
-      <img src="{{ asset('logo.png') }}" alt="MBG" class="sidebar-logo-img">
+      <img src="{{ asset('logo.png') }}" alt="MBG" width="34" height="34" class="sidebar-logo-img">
+      <span class="sidebar-brand-copy">
+        <strong>Mal Bali Galeria</strong>
+        <small>{{ $staffRoleLabel }}</small>
+      </span>
     </a>
 
     <nav class="sidebar-nav" aria-label="Menu {{ $staffRoleLabel }}">
-      @foreach($validatorNavItems as [$statusKey, $statusLabel, $statusIcon])
-        <a href="{{ route($validatorIndexRoute, ['status' => $statusKey]) }}"
-           class="nav-item {{ $isValidatorQueueRoute && request('status', $defaultStatus) === $statusKey ? 'active' : '' }}"
-           aria-label="{{ $statusLabel }}">
-          <svg><use href="#i-{{ $statusIcon }}"/></svg>
-          @if($loop->first && $validatorDivision !== 'SEC')<span class="nav-badge" data-pending-count @if(($pendingValidatorCount ?? 0) === 0) hidden @endif>{{ $pendingValidatorCount }}</span>@endif
-          <span class="nav-label" @if($loop->first && $validatorDivision !== 'SEC') data-pending-tooltip @endif>{{ $statusLabel }}@if($loop->first && $validatorDivision !== 'SEC') ({{ $pendingValidatorCount ?? 0 }})@endif</span>
-        </a>
-      @endforeach
-      @if($validatorDivision === 'TR')
-        @if($isTrWorkContext)
-          <a href="{{ route('tr.index') }}" class="nav-item" aria-label="Izin Loading">
-            <svg aria-hidden="true"><use href="#i-truck"/></svg>
-            @if(($pendingTRCount ?? 0) > 0)<span class="nav-badge">{{ $pendingTRCount > 99 ? '99+' : $pendingTRCount }}</span>@endif
-            <span class="nav-label">Izin Loading ({{ $pendingTRCount ?? 0 }})</span>
+      <div class="sidebar-nav-group">
+        <span class="sidebar-nav-heading">Pemeriksaan</span>
+        @foreach($validatorNavItems as [$statusKey, $statusLabel, $statusIcon])
+          <a href="{{ route($validatorIndexRoute, ['status' => $statusKey]) }}"
+             class="nav-item {{ $isValidatorQueueRoute && request('status', $defaultStatus) === $statusKey ? 'active' : '' }}"
+             aria-label="{{ $statusLabel }}">
+            <svg><use href="#i-{{ $statusIcon }}"/></svg>
+            @if($loop->first && $validatorDivision !== 'SEC')<span class="nav-badge" data-pending-count @if(($pendingValidatorCount ?? 0) === 0) hidden @endif>{{ $pendingValidatorCount }}</span>@endif
+            <span class="nav-label" @if($loop->first && $validatorDivision !== 'SEC') data-pending-tooltip @endif>{{ $statusLabel }}@if($loop->first && $validatorDivision !== 'SEC') ({{ $pendingValidatorCount ?? 0 }})@endif</span>
           </a>
-        @else
-          <a href="{{ route('tr.work-permits.index') }}" class="nav-item" aria-label="Izin Kerja TR">
-            <svg aria-hidden="true"><use href="#i-wrench"/></svg>
-            @if(($pendingTrWorkCount ?? 0) > 0)<span class="nav-badge">{{ $pendingTrWorkCount > 99 ? '99+' : $pendingTrWorkCount }}</span>@endif
-            <span class="nav-label">Izin Kerja ({{ $pendingTrWorkCount ?? 0 }})</span>
+        @endforeach
+      </div>
+
+      <div class="sidebar-nav-group">
+        <span class="sidebar-nav-heading">Operasional</span>
+        @if($validatorDivision === 'TR')
+          @if($isTrWorkContext)
+            <a href="{{ route('tr.index') }}" class="nav-item" aria-label="Izin Loading">
+              <svg aria-hidden="true"><use href="#i-truck"/></svg>
+              @if(($pendingTRCount ?? 0) > 0)<span class="nav-badge">{{ $pendingTRCount > 99 ? '99+' : $pendingTRCount }}</span>@endif
+              <span class="nav-label">Izin Loading ({{ $pendingTRCount ?? 0 }})</span>
+            </a>
+          @else
+            <a href="{{ route('tr.work-permits.index') }}" class="nav-item" aria-label="Izin Kerja TR">
+              <svg aria-hidden="true"><use href="#i-wrench"/></svg>
+              @if(($pendingTrWorkCount ?? 0) > 0)<span class="nav-badge">{{ $pendingTrWorkCount > 99 ? '99+' : $pendingTrWorkCount }}</span>@endif
+              <span class="nav-label">Izin Kerja ({{ $pendingTrWorkCount ?? 0 }})</span>
+            </a>
+          @endif
+          <a href="{{ route('tr.loading-evidence.index') }}" class="nav-item {{ request()->routeIs('tr.loading-evidence.*') ? 'active' : '' }}" aria-label="Bukti akses loading">
+            <svg aria-hidden="true"><use href="#i-gallery"/></svg>
+            <span class="nav-label">Bukti akses loading</span>
           </a>
         @endif
-        <a href="{{ route('tr.loading-evidence.index') }}" class="nav-item {{ request()->routeIs('tr.loading-evidence.*') ? 'active' : '' }}" aria-label="Bukti akses loading">
-          <svg aria-hidden="true"><use href="#i-gallery"/></svg>
-          <span class="nav-label">Bukti akses loading</span>
+        <a href="{{ route('scanner.index') }}" class="nav-item" aria-label="Verifikasi surat">
+          <svg><use href="#i-scan"/></svg>
+          <span class="nav-label">Verifikasi surat</span>
         </a>
-      @endif
-      <a href="{{ route('scanner.index') }}" class="nav-item" aria-label="Verifikasi surat">
-        <svg><use href="#i-search"/></svg>
-        <span class="nav-label">Verifikasi surat</span>
-      </a>
-      <a href="{{ route('portal.help') }}" class="nav-item" aria-label="Panduan">
-        <svg><use href="#i-help"/></svg>
-        <span class="nav-label">Panduan</span>
-      </a>
+        <a href="{{ route('portal.help') }}" class="nav-item" aria-label="Panduan">
+          <svg><use href="#i-help"/></svg>
+          <span class="nav-label">Panduan</span>
+        </a>
+      </div>
     </nav>
 
     <div class="sidebar-bottom">
@@ -124,110 +131,112 @@
   </aside>
 
   <div class="content-shell">
-    <header class="topbar">
-      <div class="topbar-left">
-        <button type="button" class="topbar-btn topbar-sidebar-toggle" data-sidebar-toggle aria-controls="desktopSidebar" aria-expanded="false" aria-label="Buka menu samping" title="Buka menu">
-          <svg><use href="#i-menu"/></svg>
-        </button>
-        <a href="{{ route($validatorIndexRoute) }}" class="brand-mobile" aria-label="Dashboard {{ $staffRoleLabel }}">
-          <img src="{{ asset('logo.png') }}" alt="Mal Bali Galeria" class="topbar-logo-mobile">
-        </a>
-      </div>
-      <div class="topbar-center">
-        <span class="topbar-title">@yield('page-title', 'Dashboard ' . $staffRoleLabel)</span>
-      </div>
-      <div class="topbar-right">
-        <span class="topbar-date" id="todayLabel"></span>
-        <a href="{{ route('account.profile.edit') }}" class="topbar-btn" aria-label="Profil akun" title="Profil akun"><svg><use href="#i-user"/></svg></a>
-        <a href="{{ route('account.security.index') }}" class="topbar-btn" aria-label="Keamanan akun" title="Keamanan akun"><svg><use href="#i-lock"/></svg></a>
-        @if($validatorDivision === 'TR')
-          <a href="{{ route('tr.loading-evidence.index') }}" class="topbar-btn" aria-label="Bukti akses loading" title="Bukti akses loading"><svg><use href="#i-gallery"/></svg></a>
-        @endif
-        <a href="{{ route('scanner.index') }}" class="topbar-btn" aria-label="Verifikasi surat" title="Verifikasi surat">
-          <svg><use href="#i-search"/></svg>
-        </a>
-        <div class="notif-wrapper">
-          <button type="button" class="topbar-btn notif-btn" id="validatorNotifBtn"
-                  aria-label="Notifikasi" aria-expanded="false" title="Notifikasi">
-            <svg><use href="#i-bell"/></svg>
-            <span class="notif-badge" data-notification-badge @if(($unreadCount ?? 0) === 0) hidden @endif></span>
+    <div class="workspace-surface">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="topbar-btn topbar-sidebar-toggle" data-sidebar-toggle aria-controls="desktopSidebar" aria-expanded="true" aria-label="Tutup menu samping" title="Tutup menu">
+            <svg><use href="#i-menu"/></svg>
           </button>
-          <div class="notif-dropdown" id="validatorNotifDropdown" hidden>
-            <div class="notif-dropdown-header">
-              <h3>{{ $notificationHeading }}</h3>
-              <div class="notif-header-actions">
-                <span class="notif-count" data-notification-count @if(($unreadCount ?? 0) === 0) hidden @endif>{{ $unreadCount ?? 0 }} baru</span>
-                <form action="{{ route($validatorClearRoute) }}" method="POST" data-notification-clear data-confirm="Hapus semua notifikasi?" @if(($notifications ?? collect())->isEmpty()) hidden @endif>
-                  @csrf
-                  <button type="submit" class="notif-clear-button"><svg><use href="#i-trash"/></svg><span>Hapus semua</span></button>
-                </form>
-              </div>
-            </div>
-            <div class="notif-list" id="validatorNotifList">
-              @forelse(($notifications ?? collect()) as $item)
-                <form action="{{ route($validatorReadRoute, $item) }}" method="POST" class="validator-notif-form">
-                  @csrf
-                  <button type="submit" class="notif-item unread">
-                    <span class="notif-icon notif-icon--blue"><svg><use href="#i-clock"/></svg></span>
-                    <span class="notif-body">
-                      <span class="notif-title">{{ $item->title }}</span>
-                      <span class="notif-desc">{{ $item->body }}</span>
-                      <span class="notif-time">{{ $item->created_at->diffForHumans() }}</span>
-                    </span>
-                  </button>
-                </form>
-              @empty
-                <div class="notif-empty" id="validatorNotifEmpty">
-                  <svg width="24" height="24"><use href="#i-bell"/></svg>
-                  <p>Belum ada pemberitahuan baru.</p>
+          <a href="{{ route($validatorIndexRoute) }}" class="brand-mobile" aria-label="Dashboard {{ $staffRoleLabel }}">
+            <img src="{{ asset('logo.png') }}" alt="Mal Bali Galeria" width="30" height="30" class="topbar-logo-mobile">
+          </a>
+        </div>
+        <div class="topbar-center">
+          <span class="topbar-title">@yield('page-title', 'Dashboard ' . $staffRoleLabel)</span>
+        </div>
+        <div class="topbar-right">
+          <span class="topbar-date" id="todayLabel"></span>
+          <a href="{{ route('account.profile.edit') }}" class="topbar-btn" aria-label="Profil akun" title="Profil akun"><svg><use href="#i-user"/></svg></a>
+          <a href="{{ route('account.security.index') }}" class="topbar-btn" aria-label="Keamanan akun" title="Keamanan akun"><svg><use href="#i-lock"/></svg></a>
+          @if($validatorDivision === 'TR')
+            <a href="{{ route('tr.loading-evidence.index') }}" class="topbar-btn" aria-label="Bukti akses loading" title="Bukti akses loading"><svg><use href="#i-gallery"/></svg></a>
+          @endif
+          <a href="{{ route('scanner.index') }}" class="topbar-btn" aria-label="Verifikasi surat" title="Verifikasi surat">
+            <svg><use href="#i-scan"/></svg>
+          </a>
+          <div class="notif-wrapper">
+            <button type="button" class="topbar-btn notif-btn" id="validatorNotifBtn"
+                    aria-label="Notifikasi" aria-expanded="false" title="Notifikasi">
+              <svg><use href="#i-bell"/></svg>
+              <span class="notif-badge" data-notification-badge @if(($unreadCount ?? 0) === 0) hidden @endif></span>
+            </button>
+            <div class="notif-dropdown" id="validatorNotifDropdown" hidden>
+              <div class="notif-dropdown-header">
+                <h3>{{ $notificationHeading }}</h3>
+                <div class="notif-header-actions">
+                  <span class="notif-count" data-notification-count @if(($unreadCount ?? 0) === 0) hidden @endif>{{ $unreadCount ?? 0 }} baru</span>
+                  <form action="{{ route($validatorClearRoute) }}" method="POST" data-notification-clear data-confirm="Hapus semua notifikasi?" @if(($notifications ?? collect())->isEmpty()) hidden @endif>
+                    @csrf
+                    <button type="submit" class="notif-clear-button"><svg><use href="#i-trash"/></svg><span>Hapus semua</span></button>
+                  </form>
                 </div>
-              @endforelse
-            </div>
-            <div class="push-settings" data-push-settings>
-              <div class="push-settings-copy">
-                <strong>Notifikasi perangkat</strong>
-                <span data-push-status>Memeriksa dukungan perangkat...</span>
               </div>
-              <button type="button" class="push-settings-button" data-push-toggle>
-                <svg aria-hidden="true"><use href="#i-bell"/></svg>
-                <span>Aktifkan</span>
-              </button>
-              <button type="button" class="push-install-button" data-pwa-install hidden>
-                Pasang aplikasi
-              </button>
-            </div>
-            <div class="notif-dropdown-footer">
-              <a href="{{ route($validatorIndexRoute, ['status' => $defaultStatus]) }}">{{ $queueLinkLabel }}</a>
+              <div class="notif-list" id="validatorNotifList">
+                @forelse(($notifications ?? collect()) as $item)
+                  <form action="{{ route($validatorReadRoute, $item) }}" method="POST" class="validator-notif-form">
+                    @csrf
+                    <button type="submit" class="notif-item unread">
+                      <span class="notif-icon notif-icon--blue"><svg><use href="#i-clock"/></svg></span>
+                      <span class="notif-body">
+                        <span class="notif-title">{{ $item->title }}</span>
+                        <span class="notif-desc">{{ $item->body }}</span>
+                        <span class="notif-time">{{ $item->created_at->diffForHumans() }}</span>
+                      </span>
+                    </button>
+                  </form>
+                @empty
+                  <div class="notif-empty" id="validatorNotifEmpty">
+                    <svg width="24" height="24"><use href="#i-bell"/></svg>
+                    <p>Belum ada pemberitahuan baru.</p>
+                  </div>
+                @endforelse
+              </div>
+              <div class="push-settings" data-push-settings>
+                <div class="push-settings-copy">
+                  <strong>Notifikasi perangkat</strong>
+                  <span data-push-status>Memeriksa dukungan perangkat...</span>
+                </div>
+                <button type="button" class="push-settings-button" data-push-toggle>
+                  <svg aria-hidden="true"><use href="#i-bell"/></svg>
+                  <span>Aktifkan</span>
+                </button>
+                <button type="button" class="push-install-button" data-pwa-install hidden>
+                  Pasang aplikasi
+                </button>
+              </div>
+              <div class="notif-dropdown-footer">
+                <a href="{{ route($validatorIndexRoute, ['status' => $defaultStatus]) }}">{{ $queueLinkLabel }}</a>
+              </div>
             </div>
           </div>
+          <form action="{{ route('logout') }}" method="POST" class="logout-form">
+            @csrf
+            <button type="submit" class="topbar-btn" aria-label="Keluar" title="Keluar"><svg><use href="#i-logout"/></svg></button>
+          </form>
         </div>
-        <form action="{{ route('logout') }}" method="POST" class="logout-form">
-          @csrf
-          <button type="submit" class="topbar-btn" aria-label="Keluar" title="Keluar"><svg><use href="#i-logout"/></svg></button>
-        </form>
-      </div>
-    </header>
+      </header>
 
-    @if(count($effectiveValidatorDivisions) > 1)
-      <nav class="validator-workspace-switcher" aria-label="Pilih ruang kerja validator">
-        <span>Ruang kerja</span>
-        <div>
-          @foreach($effectiveValidatorDivisions as $workspaceDivision)
-            @if(isset($workspaceRoutes[$workspaceDivision]))
-              <a href="{{ route($workspaceRoutes[$workspaceDivision]) }}"
-                 class="{{ $validatorDivision === $workspaceDivision ? 'active' : '' }}"
-                 @if($validatorDivision === $workspaceDivision) aria-current="page" @endif>
-                {{ \App\Models\ValidatorDelegation::divisionLabel($workspaceDivision) }}
-              </a>
-            @endif
-          @endforeach
-        </div>
-      </nav>
-    @endif
+      @if(count($effectiveValidatorDivisions) > 1)
+        <nav class="validator-workspace-switcher" aria-label="Pilih ruang kerja validator">
+          <span>Ruang kerja</span>
+          <div>
+            @foreach($effectiveValidatorDivisions as $workspaceDivision)
+              @if(isset($workspaceRoutes[$workspaceDivision]))
+                <a href="{{ route($workspaceRoutes[$workspaceDivision]) }}"
+                   class="{{ $validatorDivision === $workspaceDivision ? 'active' : '' }}"
+                   @if($validatorDivision === $workspaceDivision) aria-current="page" @endif>
+                  {{ \App\Models\ValidatorDelegation::divisionLabel($workspaceDivision) }}
+                </a>
+              @endif
+            @endforeach
+          </div>
+        </nav>
+      @endif
 
-    <main id="mainContent" tabindex="-1">
-      @yield('content')
-    </main>
+      <main id="mainContent" tabindex="-1">
+        @yield('content')
+      </main>
+    </div>
   </div>
 </div>
 
@@ -239,7 +248,8 @@
     </a>
   @endforeach
   <a href="{{ route('scanner.index') }}" class="mobile-nav-fab" aria-label="Verifikasi surat">
-    <svg><use href="#i-search"/></svg>
+    <svg><use href="#i-scan"/></svg>
+    <span>Scanner</span>
   </a>
   @foreach(array_slice($validatorNavItems, 2) as [$statusKey, $statusLabel, $statusIcon])
     <a href="{{ route($validatorIndexRoute, ['status' => $statusKey]) }}" class="mobile-nav-item {{ $isValidatorQueueRoute && request('status', $defaultStatus) === $statusKey ? 'active' : '' }}"><svg><use href="#i-{{ $statusIcon }}"/></svg><span>{{ $statusLabel }}</span></a>
@@ -270,6 +280,14 @@
     if (validatorNotifDropdown && !validatorNotifDropdown.contains(event.target)) {
       validatorNotifDropdown.hidden = true;
       validatorNotifBtn?.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && validatorNotifDropdown && !validatorNotifDropdown.hidden) {
+      validatorNotifDropdown.hidden = true;
+      validatorNotifBtn?.setAttribute('aria-expanded', 'false');
+      validatorNotifBtn?.focus();
     }
   });
 </script>

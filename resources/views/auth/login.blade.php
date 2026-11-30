@@ -5,11 +5,10 @@
 @section('auth-card')
 <div class="auth-tab-panel active" id="panel-login" role="tabpanel">
   <div class="auth-heading">
-    <h1>Selamat Datang!</h1>
-    <p>Masuk dengan Email atau Nomor HP untuk mengelola permohonan surat izin gedung.</p>
+    <h1>Masuk Workspace Staf</h1>
+    <p>Akses khusus Admin, Validator TR/MEP/EP/Finance, Secretary, dan Security.</p>
   </div>
 
-  {{-- Flash error --}}
   @if (session('error'))
     <div class="auth-alert auth-alert--error" role="alert">
       <svg aria-hidden="true"><use href="#i-info"/></svg>
@@ -17,7 +16,6 @@
     </div>
   @endif
 
-  {{-- Validation errors dari backend --}}
   @if ($errors->any())
     <div class="auth-alert auth-alert--error" role="alert">
       <svg aria-hidden="true"><use href="#i-info"/></svg>
@@ -25,7 +23,6 @@
     </div>
   @endif
 
-  {{-- Flash success (misal: baru logout) --}}
   @if (session('success'))
     <div class="auth-alert auth-alert--success" role="alert">
       <svg aria-hidden="true"><use href="#i-check"/></svg>
@@ -43,7 +40,6 @@
   <form id="loginForm" action="{{ route('login.post') }}" method="POST" novalidate>
     @csrf
 
-    {{-- Login (Email / Nomor HP) --}}
     <div class="auth-field" id="field-login">
       <label for="loginInput">Email atau Nomor HP <span class="required" aria-hidden="true">*</span></label>
       <div class="auth-input-wrap">
@@ -51,7 +47,7 @@
         <input id="loginInput" name="login" type="text"
                value="{{ old('login') }}"
                autocomplete="username"
-               placeholder="nama@tenant.com atau 08123456789"
+               placeholder="nama@malbaligaleria.com atau 08123456789"
                aria-required="true"
                aria-describedby="err-login"
                data-validate="login"
@@ -60,14 +56,13 @@
       <span class="auth-field-error" id="err-login" role="alert" aria-live="polite"></span>
     </div>
 
-    {{-- Kata Sandi --}}
     <div class="auth-field" id="field-password">
       <label for="loginPassword">Kata Sandi <span class="required" aria-hidden="true">*</span></label>
       <div class="auth-input-wrap">
         <svg class="auth-input-icon" aria-hidden="true"><use href="#i-lock"/></svg>
         <input id="loginPassword" name="password" type="password"
                autocomplete="current-password"
-               placeholder="Masukkan kata sandi Anda"
+               placeholder="Masukkan kata sandi akun"
                aria-required="true"
                aria-describedby="err-password"
                data-validate="password-login"
@@ -94,7 +89,10 @@
     </button>
   </form>
 
-  <p class="auth-switch">Akses khusus admin, validator, secretary, dan security.</p>
+  <a href="{{ route('portal.track') }}" class="auth-tenant-shortcut">
+    <span>Pemohon atau Tenant? Lacak status surat izin</span>
+    <svg aria-hidden="true"><use href="#i-arrow-right"/></svg>
+  </a>
 </div>
 @endsection
 
@@ -103,7 +101,6 @@
 (function () {
   'use strict';
 
-  // ── Eye toggle ─────────────────────────────────────────────────────────────
   document.querySelectorAll('[data-toggle-pw]').forEach(btn => {
     btn.addEventListener('click', () => {
       const input = document.getElementById(btn.dataset.togglePw);
@@ -116,12 +113,10 @@
     });
   });
 
-  // ── Validators ─────────────────────────────────────────────────────────────
   const RULES = {
     'login': (val) => {
       if (!val) return 'Alamat email atau nomor HP wajib diisi.';
       if (val.length < 5) return 'Input terlalu pendek.';
-      // Accept email format or phone (digits + allowed chars)
       const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
       const isPhone = /^[\d\+\-\s\(\)]{9,20}$/.test(val);
       if (!isEmail && !isPhone) return 'Masukkan alamat email yang valid atau nomor HP (min. 9 digit).';
@@ -134,79 +129,82 @@
     },
   };
 
-  // ── State & UI ─────────────────────────────────────────────────────────────
   const fieldStates = {};
 
   function setFieldState(input, errEl, fieldId, state, message) {
-    fieldStates[fieldId] = state;
     const wrap = input.closest('.auth-field');
-
-    wrap.classList.remove('is-valid', 'is-invalid', 'is-empty');
-    if (state === 'valid')   wrap.classList.add('is-valid');
-    if (state === 'invalid') wrap.classList.add('is-invalid');
-    if (state === 'empty')   wrap.classList.add('is-empty');
-
-    errEl.textContent = message ?? '';
-    input.setAttribute('aria-invalid', state === 'invalid' ? 'true' : 'false');
-
-    updateSubmitButton();
-  }
-
-  function validateField(input) {
-    const rule = input.dataset.validate;
-    if (!rule || !RULES[rule]) return;
-
-    const val   = input.value.trim();
-    const errEl = document.getElementById(input.getAttribute('aria-describedby'));
-    if (!errEl) return;
-
-    if (!val) {
-      setFieldState(input, errEl, rule, 'empty', null);
-      return;
-    }
-
-    const error = RULES[rule](val);
-    if (error) {
-      setFieldState(input, errEl, rule, 'invalid', error);
+    if (!wrap) return;
+    wrap.classList.remove('is-valid', 'is-invalid');
+    if (state === 'valid') {
+      wrap.classList.add('is-valid');
+      if (errEl) errEl.textContent = '';
+      input.removeAttribute('aria-invalid');
+    } else if (state === 'invalid') {
+      wrap.classList.add('is-invalid');
+      if (errEl) errEl.textContent = message || '';
+      input.setAttribute('aria-invalid', 'true');
     } else {
-      setFieldState(input, errEl, rule, 'valid', null);
+      if (errEl) errEl.textContent = '';
+      input.removeAttribute('aria-invalid');
     }
+    fieldStates[fieldId] = state;
+    syncSubmit();
   }
 
-  function updateSubmitButton() {
+  function syncSubmit() {
     const btn = document.getElementById('loginSubmit');
     if (!btn) return;
-    const allValid = Object.values(fieldStates).every(s => s === 'valid');
+    const allValid = ['field-login', 'field-password'].every(k => fieldStates[k] === 'valid');
     btn.disabled = !allValid;
   }
 
-  // ── Wire up inputs ──────────────────────────────────────────────────────────
-  document.querySelectorAll('[data-validate]').forEach(input => {
-    input.addEventListener('input',  () => validateField(input));
-    input.addEventListener('blur',   () => validateField(input));
-    // If old value restored by browser, validate immediately
-    if (input.value.trim()) validateField(input);
+  function validateInput(input, showEmptyError = false) {
+    const ruleKey = input.dataset.validate;
+    const rule = RULES[ruleKey];
+    if (!rule) return true;
+    const val = input.value.trim();
+    const fieldWrap = input.closest('.auth-field');
+    const fieldId = fieldWrap ? fieldWrap.id : input.id;
+    const errEl = document.getElementById(input.getAttribute('aria-describedby'));
+
+    if (!val && !showEmptyError) {
+      setFieldState(input, errEl, fieldId, 'neutral', '');
+      return false;
+    }
+
+    const errMsg = rule(val);
+    if (errMsg) {
+      setFieldState(input, errEl, fieldId, 'invalid', errMsg);
+      return false;
+    }
+    setFieldState(input, errEl, fieldId, 'valid', '');
+    return true;
+  }
+
+  const inputs = [...document.querySelectorAll('#loginForm [data-validate]')];
+  inputs.forEach(input => {
+    input.addEventListener('input', () => validateInput(input, false));
+    input.addEventListener('blur', () => validateInput(input, true));
+    if (input.value.trim()) validateInput(input, false);
   });
 
-  // ── Form submit: show spinner, disable double-submit ───────────────────────
   const form = document.getElementById('loginForm');
-  const btn  = document.getElementById('loginSubmit');
-
-  form?.addEventListener('submit', (e) => {
-    // Re-run all validations before submit
-    let hasError = false;
-    document.querySelectorAll('[data-validate]').forEach(input => {
-      validateField(input);
-      if (fieldStates[input.dataset.validate] !== 'valid') hasError = true;
+  form?.addEventListener('submit', e => {
+    let ok = true;
+    inputs.forEach(input => {
+      if (!validateInput(input, true)) ok = false;
     });
-
-    if (hasError) { e.preventDefault(); return; }
-
-    btn.classList.add('loading');
-    btn.disabled = true;
-    btn.querySelector('.btn-auth-label').textContent = 'Memproses...';
+    if (!ok) {
+      e.preventDefault();
+      form.querySelector('[aria-invalid="true"]')?.focus();
+      return;
+    }
+    const btn = document.getElementById('loginSubmit');
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('is-loading');
+    }
   });
-
 })();
 </script>
 @endpush

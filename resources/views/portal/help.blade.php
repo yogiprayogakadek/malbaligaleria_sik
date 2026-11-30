@@ -81,7 +81,7 @@
             <div class="help-section-heading"><p class="help-section-kicker">LOADING / UNLOADING</p><h2 id="helpLoadingTitle">Pergerakan barang tenant</h2></div>
             <ul>
               <li>Siapkan identitas penanggung jawab dan rincian barang.</li>
-              <li>Pilih jadwal pukul 22.00 sampai 11.00 WITA.</li>
+              <li>Pilih jadwal pukul 22.00 sampai 10.00 WITA.</li>
               <li>Masa izin maksimal 3 hari kalender.</li>
             </ul>
             <a href="{{ route('loading.create') }}">Buka formulir loading <svg aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
@@ -160,7 +160,7 @@
           <div class="help-accordion">
             <details class="help-item" open>
               <summary><span>Kapan loading atau unloading dapat dilakukan?</span><svg aria-hidden="true"><use href="#i-chevron-right"/></svg></summary>
-              <div class="help-body"><p>Waktu loading atau unloading hanya dapat dipilih mulai pukul 22.00 WITA hingga pukul 11.00 WITA pada hari berikutnya.</p></div>
+              <div class="help-body"><p>Waktu loading atau unloading hanya dapat dipilih mulai pukul 22.00 WITA hingga pukul 10.00 WITA pada hari berikutnya.</p></div>
             </details>
             <details class="help-item">
               <summary><span>Berapa lama masa berlaku permohonan?</span><svg aria-hidden="true"><use href="#i-chevron-right"/></svg></summary>
@@ -193,7 +193,7 @@
             <div><p>SEBELUM MENGAJUKAN</p><h2 id="helpRulesTitle">Periksa ketentuan waktu</h2></div>
           </div>
           <dl class="help-rule-list">
-            <div><dt>Loading / unloading</dt><dd>22.00 sampai 11.00 WITA</dd></div>
+            <div><dt>Loading / unloading</dt><dd>22.00 sampai 10.00 WITA</dd></div>
             <div><dt>Durasi loading</dt><dd>Maksimal 3 hari kalender</dd></div>
             <div><dt>Durasi izin kerja</dt><dd>Mengikuti rincian pekerjaan dan batas yang ditetapkan admin</dd></div>
             <div><dt>Event Organizer / EO</dt><dd>07.00 sampai 22.00 WITA</dd></div>

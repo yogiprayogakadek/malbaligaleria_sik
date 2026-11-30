@@ -22,14 +22,13 @@
     </div>
   @endif
 
-  <x-permit-preparation
-    duration="10-15 menit"
-    validity="Maksimal 7 hari, mengikuti jenis pekerjaan"
-    :documents="['Foto KTP atau SIM penanggung jawab', 'Surat tugas untuk pekerjaan tertentu']" />
+  <x-permit-type-switcher active="work" />
 
-  <form id="workPermitForm" action="{{ route('work-permits.store') }}" method="POST" enctype="multipart/form-data" novalidate
-        data-permit-draft data-draft-save-url="{{ route('permit-drafts.store', 'work') }}"
-        data-draft-clear-url="{{ route('permit-drafts.destroy', 'work') }}">
+  <div class="permit-form-workspace">
+    <div class="permit-form-main">
+      <form id="workPermitForm" action="{{ route('work-permits.store') }}" method="POST" enctype="multipart/form-data" novalidate
+            data-permit-draft data-draft-save-url="{{ route('permit-drafts.store', 'work') }}"
+            data-draft-clear-url="{{ route('permit-drafts.destroy', 'work') }}">
     @csrf
     <input type="hidden" name="submission_token" value="{{ old('submission_token', $submissionToken) }}">
     <input type="hidden" name="draft_step" id="draftStep" value="{{ old('draft_step', data_get($draft, 'draft_step', 1)) }}">
@@ -256,7 +255,22 @@
       <button type="button" class="btn-wizard-next" id="wizardNextBtn"><span>Lanjut</span><svg><use href="#i-chevron-right"/></svg></button>
       <button type="submit" class="btn-wizard-submit" id="wizardSubmitBtn" hidden><svg><use href="#i-check"/></svg><span class="btn-label" data-idle-label="Ajukan">Ajukan</span><span class="btn-spinner" aria-hidden="true"></span></button>
     </div>
-  </form>
+      </form>
+    </div>
+
+    <aside class="permit-context-rail" aria-label="Ketentuan surat izin kerja">
+      <h2>Persiapan Izin Kerja</h2>
+      <ul class="permit-context-list">
+        <li><svg><use href="#i-clock"/></svg><span>Estimasi pengisian: 10-15 menit</span></li>
+        <li><svg><use href="#i-calendar"/></svg><span>Masa berlaku: Maksimal 7 hari, mengikuti jenis pekerjaan</span></li>
+        <li><svg><use href="#i-shield-check"/></svg><span>Lampiran: Foto KTP atau SIM penanggung jawab &amp; Surat tugas untuk pekerjaan tertentu</span></li>
+        <li><svg><use href="#i-check"/></svg><span>Kategori menentukan divisi pemeriksa otomatis (TR atau Engineering).</span></li>
+      </ul>
+      <div style="padding-top: 12px; border-top: 1px solid var(--c-border); font-size: var(--text-xs); color: var(--c-text-2);">
+        Pekerjaan Engineering dapat memerlukan security deposit sesuai penilaian Management setelah pemeriksaan.
+      </div>
+    </aside>
+  </div>
 </div>
 <x-form-presence-tracker type="work" />
 @endsection

@@ -39,26 +39,49 @@
   </div>
 
   @if($status === 'all')
-    <section class="validator-metrics" aria-label="Ringkasan permohonan">
-      <a href="{{ route('tr.index', ['status' => 'all']) }}" class="validator-metric validator-metric--all">
-        <span class="validator-metric-icon"><svg><use href="#i-file"/></svg></span>
-        <span class="validator-metric-copy"><span>Total permohonan</span><strong>{{ $counts['all'] }}</strong></span>
+    <section class="triage-strip validator-metrics" aria-label="Ringkasan permohonan">
+      <div class="triage-card triage-card--priority">
+        <div class="triage-card-head">
+          <div>
+            <span class="triage-card-label">Perlu diperiksa sekarang</span>
+            <div class="triage-metric-value">{{ $counts['pending'] }} permohonan</div>
+          </div>
+          <span class="badge-status {{ $counts['pending'] > 0 ? 'badge-status--warning' : 'badge-status--success' }}">
+            {{ $counts['pending'] > 0 ? 'Menunggu keputusan TR' : 'Antrean bersih' }}
+          </span>
+        </div>
+        <div class="triage-links">
+          <a href="{{ route('tr.index', ['status' => 'pending']) }}" class="triage-link-item {{ $counts['pending'] > 0 ? 'is-warning' : '' }}">
+            <strong>{{ $counts['pending'] }} perlu diperiksa</strong>
+            <small>Menunggu verifikasi dokumen dan jadwal</small>
+          </a>
+          <a href="{{ route('tr.index', ['status' => 'revision_required']) }}" class="triage-link-item">
+            <strong>{{ $counts['revision_required'] }} perlu diperbaiki</strong>
+            <small>Menunggu perbaikan berkas dari pemohon</small>
+          </a>
+          <a href="{{ route('tr.index', ['status' => 'rejected']) }}" class="triage-link-item">
+            <strong>{{ $counts['rejected'] }} ditolak</strong>
+            <small>Tidak memenuhi ketentuan operasional</small>
+          </a>
+        </div>
+      </div>
+
+      <a href="{{ route('tr.index', ['status' => 'approved']) }}" class="triage-card">
+        <div class="triage-card-head">
+          <span class="triage-card-label">Disetujui</span>
+          <svg width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg>
+        </div>
+        <div class="triage-metric-value">{{ $counts['approved'] }}</div>
+        <div class="triage-card-meta">Surat izin aktif &amp; siap dipindai petugas pos</div>
       </a>
-      <a href="{{ route('tr.index', ['status' => 'pending']) }}" class="validator-metric validator-metric--pending">
-        <span class="validator-metric-icon"><svg><use href="#i-clock"/></svg></span>
-        <span class="validator-metric-copy"><span>Perlu diperiksa</span><strong>{{ $counts['pending'] }}</strong></span>
-      </a>
-      <a href="{{ route('tr.index', ['status' => 'revision_required']) }}" class="validator-metric validator-metric--revision_required">
-        <span class="validator-metric-icon"><svg><use href="#i-edit"/></svg></span>
-        <span class="validator-metric-copy"><span>Perlu diperbaiki</span><strong>{{ $counts['revision_required'] }}</strong></span>
-      </a>
-      <a href="{{ route('tr.index', ['status' => 'approved']) }}" class="validator-metric validator-metric--approved">
-        <span class="validator-metric-icon"><svg><use href="#i-check"/></svg></span>
-        <span class="validator-metric-copy"><span>Disetujui</span><strong>{{ $counts['approved'] }}</strong></span>
-      </a>
-      <a href="{{ route('tr.index', ['status' => 'rejected']) }}" class="validator-metric validator-metric--rejected">
-        <span class="validator-metric-icon"><svg><use href="#i-info"/></svg></span>
-        <span class="validator-metric-copy"><span>Ditolak</span><strong>{{ $counts['rejected'] }}</strong></span>
+
+      <a href="{{ route('tr.index', ['status' => 'all']) }}" class="triage-card">
+        <div class="triage-card-head">
+          <span class="triage-card-label">Total permohonan</span>
+          <svg width="16" height="16" aria-hidden="true"><use href="#i-file"/></svg>
+        </div>
+        <div class="triage-metric-value">{{ $counts['all'] }}</div>
+        <div class="triage-card-meta">Seluruh pengajuan loading dan unloading</div>
       </a>
     </section>
   @endif
@@ -275,7 +298,7 @@
                   </div>
                   <div class="dt-expand-item">
                     <span class="dt-expand-label">Rincian Barang</span>
-                    <span class="dt-expand-val">{{ $permit->item_count }} {{ $permit->item_unit ?? 'pcs' }} — {{ $permit->item_description ?: 'Tidak ada catatan barang' }}</span>
+                    <span class="dt-expand-val">{{ $permit->item_count }} {{ $permit->item_unit ?? 'pcs' }}: {{ $permit->item_description ?: 'Tidak ada catatan barang' }}</span>
                   </div>
                   <div class="dt-expand-item">
                     <span class="dt-expand-label">Dokumen Identitas</span>

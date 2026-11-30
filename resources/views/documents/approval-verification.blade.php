@@ -13,7 +13,7 @@
     <div class="approval-verification-status {{ $valid ? 'is-valid' : 'is-invalid' }}">
       <svg aria-hidden="true"><use href="#i-{{ $valid ? 'shield-check' : 'info' }}"/></svg>
       <div>
-        <p>VERIFIKASI PERSETUJUAN DIGITAL</p>
+        <span class="badge-status {{ $valid ? 'badge-status--approved' : 'badge-status--rejected' }}" style="margin-bottom: 6px;">Verifikasi Persetujuan Digital</span>
         <h1 id="approvalVerificationTitle">{{ $valid ? 'Persetujuan tercatat dan sah' : (!$integrityValid ? 'Integritas dokumen tidak valid' : ($replaced ? 'Surat ini telah digantikan' : 'Surat izin telah dicabut')) }}</h1>
       </div>
     </div>

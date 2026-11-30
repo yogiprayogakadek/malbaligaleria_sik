@@ -16,7 +16,7 @@
   <link rel="apple-touch-icon" href="{{ asset('pwa/icon-192.png') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   @vite('resources/js/scanner.js')
 </head>
 <body>
@@ -35,7 +35,6 @@
       <div class="gate-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24"><path d="M3 9V5a2 2 0 0 1 2-2h4M15 3h4a2 2 0 0 1 2 2v4M21 15v4a2 2 0 0 1-2 2h-4M9 21H5a2 2 0 0 1-2-2v-4"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
       </div>
-      <p class="gate-eyebrow">Security MBG</p>
       <h1 id="gateTitle">Verifikasi surat izin</h1>
       <p class="gate-copy" id="cameraMessage">Masuk sebagai petugas shift, lalu pindai QR surat menggunakan kamera perangkat.</p>
 

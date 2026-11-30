@@ -40,7 +40,7 @@ class DesktopSidebarTest extends TestCase
                 ->assertSee('data-sidebar-toggle', false)
                 ->assertSee('class="topbar-btn topbar-sidebar-toggle"', false)
                 ->assertSee('aria-controls="desktopSidebar"', false)
-                ->assertSee('aria-expanded="false"', false)
+                ->assertSee('aria-expanded="true"', false)
                 ->assertSee('<use href="#i-menu"/>', false)
                 ->assertSee('class="nav-label"', false)
                 ->assertSee($menuLabel)
@@ -51,19 +51,20 @@ class DesktopSidebarTest extends TestCase
 
     public function test_sidebar_assets_support_persistence_scroll_and_expanded_labels(): void
     {
-        $styles = file_get_contents(public_path('styles.css'));
+        $tokens = file_get_contents(resource_path('css/layers/01-tokens.css'));
+        $shell = file_get_contents(resource_path('css/layers/03-shell.css'));
         $script = file_get_contents(public_path('sidebar.js'));
         $layout = file_get_contents(resource_path('views/layouts/master.blade.php'));
 
-        $this->assertStringContainsString('--sidebar-expanded-w: 264px', $styles);
-        $this->assertStringContainsString('.sidebar-expanded .nav-label', $styles);
-        $this->assertStringContainsString('overflow-y: auto', $styles);
-        $this->assertStringContainsString('gap: 12px', $styles);
-        $this->assertStringContainsString('.sidebar-expanded .sidebar-nav-heading', $styles);
-        $this->assertStringContainsString('text-indent: -9999px', $styles);
-        $this->assertStringContainsString('border-top: 1px solid var(--c-border)', $styles);
-        $this->assertStringContainsString('min-height: 46px', $styles);
-        $this->assertStringContainsString('.topbar-sidebar-toggle { display: none; }', $styles);
+        $this->assertStringContainsString('--sidebar-expanded-w: 264px', $tokens);
+        $this->assertStringContainsString('.sidebar-expanded .nav-label', $shell);
+        $this->assertStringContainsString('overflow-y: auto', $shell);
+        $this->assertStringContainsString('gap: 12px', $shell);
+        $this->assertStringContainsString('.sidebar-expanded .sidebar-nav-heading', $shell);
+        $this->assertStringContainsString('text-indent: -9999px', $shell);
+        $this->assertStringContainsString('border-top: 1px solid var(--c-border)', $shell);
+        $this->assertStringContainsString('min-height: 46px', $shell);
+        $this->assertStringContainsString(".topbar-sidebar-toggle {\n    display: none;\n  }", str_replace("\r\n", "\n", $shell));
         $this->assertStringContainsString('mbg.desktop-sidebar-expanded', $script);
         $this->assertStringContainsString("setAttribute('aria-expanded'", $script);
         $this->assertStringContainsString('window.localStorage.setItem', $script);

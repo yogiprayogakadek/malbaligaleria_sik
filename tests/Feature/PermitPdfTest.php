@@ -209,11 +209,13 @@ class PermitPdfTest extends TestCase
 
     public function test_official_letters_use_logo_watermarks_without_a_footer(): void
     {
+        $verification = file_get_contents(resource_path('views/pdf/partials/verification.blade.php'));
+        $this->assertStringContainsString('class="qr-logo"', $verification);
+
         foreach (['pdf.loading-permit', 'pdf.work-permit'] as $view) {
             $contents = file_get_contents(resource_path('views/'.str_replace('.', '/', $view).'.blade.php'));
 
             $this->assertStringContainsString('class="watermark"', $contents);
-            $this->assertStringContainsString('class="qr-logo"', $contents);
             $this->assertStringNotContainsString('document-footer', $contents);
         }
 
@@ -231,18 +233,18 @@ class PermitPdfTest extends TestCase
         $this->assertStringContainsString('Kode Surat:', $event);
         $this->assertStringNotContainsString('terlampir pada halaman berikutnya', $work);
         $verification = file_get_contents(resource_path('views/pdf/partials/verification.blade.php'));
-        foreach ([$loading, $work, $verification] as $contents) {
-            $this->assertStringContainsString('validatorQrDataUri', $contents);
-            $this->assertStringContainsString('signature-name', $contents);
-        }
+        $this->assertStringContainsString("include('pdf.partials.verification'", $loading);
+        $this->assertStringContainsString("include('pdf.partials.verification'", $work);
+        $this->assertStringContainsString('validatorQrDataUri', $verification);
+        $this->assertStringContainsString('signature-name', $verification);
 
         $this->assertSame(1, substr_count($event, 'class="watermark"'));
 
         $styles = file_get_contents(resource_path('views/pdf/partials/styles.blade.php'));
-        $this->assertStringContainsString("font-family: 'DejaVu Serif'", $styles);
+        $this->assertStringContainsString("font-family: 'DejaVu Sans'", $styles);
         $this->assertStringContainsString('width: 154mm; opacity: .05', $styles);
         $this->assertStringContainsString('.qr-logo', $styles);
-        $this->assertStringContainsString('top: 10px; left: 26px', $styles);
+        $this->assertStringContainsString('top: 26px; left: 26px', $styles);
         $this->assertStringContainsString('border-radius: 50%; background: #ffffff', $styles);
         $this->assertStringContainsString('.validator-qr-mark', $styles);
         $this->assertStringContainsString('.validator-qr-logo', $styles);

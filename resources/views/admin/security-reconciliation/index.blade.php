@@ -23,7 +23,7 @@
   <section class="reconciliation-summary" aria-label="Ringkasan temuan">
     <article><span class="reconciliation-summary-icon is-unscanned"><svg><use href="#i-scan"/></svg></span><div><span>Belum dipindai</span><strong>{{ number_format($summary['unscanned']) }}</strong><small>Surat disetujui dalam rentang</small></div></article>
     <article><span class="reconciliation-summary-icon is-open"><svg><use href="#i-clock"/></svg></span><div><span>Belum check-out</span><strong>{{ number_format($summary['open_access']) }}</strong><small>Check-in terakhir masih terbuka</small></div></article>
-    <article><span class="reconciliation-summary-icon is-outside"><svg><use href="#i-info"/></svg></span><div><span>Di luar waktu izin</span><strong>{{ number_format($summary['outside_window']) }}</strong><small>Di luar tanggal atau pukul 22.00–11.00</small></div></article>
+    <article><span class="reconciliation-summary-icon is-outside"><svg><use href="#i-info"/></svg></span><div><span>Di luar waktu izin</span><strong>{{ number_format($summary['outside_window']) }}</strong><small>Di luar tanggal atau pukul 22.00–10.00</small></div></article>
   </section>
 
   <section class="admin-panel reconciliation-panel">
@@ -49,7 +49,7 @@
   </section>
 
   <section class="admin-panel reconciliation-panel">
-    <div class="admin-panel-header"><div><h2>Aktivitas di luar waktu izin</h2><p>Aktivitas terjadi di luar tanggal surat atau di antara pukul 11.00 dan 22.00 WITA.</p></div><span class="admin-status admin-status--rejected">{{ $summary['outside_window'] }} temuan</span></div>
+    <div class="admin-panel-header"><div><h2>Aktivitas di luar waktu izin</h2><p>Aktivitas terjadi di luar tanggal surat atau di antara pukul 10.00 dan 22.00 WITA.</p></div><span class="admin-status admin-status--rejected">{{ $summary['outside_window'] }} temuan</span></div>
     <div class="admin-table-wrap reconciliation-table-wrap"><table class="admin-table reconciliation-table"><thead><tr><th>Aktivitas</th><th>Surat / tenant</th><th>Jadwal surat</th><th>Petugas</th><th>Bukti</th></tr></thead><tbody>
       @forelse($outsideWindowEvents as $event)
         <tr><td data-label="Aktivitas"><strong>{{ $event->event === 'check_in' ? 'Check-in' : 'Check-out' }}</strong><span>{{ $event->occurred_at->format('d M Y, H:i:s') }} WITA</span></td><td data-label="Surat / tenant"><strong>{{ $event->loadingPermit?->permit_number ?? 'Surat tidak tersedia' }}</strong><span>{{ $event->loadingPermit?->tenant_name ?? 'Referensi #'.$event->permit_id }}</span></td><td data-label="Jadwal surat">@if($event->loadingPermit){{ $event->loadingPermit->start_date->format('d M') }}–{{ $event->loadingPermit->end_date->format('d M Y') }}<span>{{ $event->loadingPermit->movement_time_label }}</span>@else-@endif</td><td data-label="Petugas"><strong>{{ $event->securityOfficer?->name ?? 'Tidak tercatat' }}</strong><span>{{ $event->securityOfficer?->officer_id ?? '-' }}</span></td><td data-label="Bukti">@if($event->evidence_path)<a href="{{ route('admin.loading-evidence.evidence', $event) }}" target="_blank" rel="noopener" class="btn-dt-action btn-dt-action--view">Lihat foto</a>@else<span>Tidak tersedia</span>@endif</td></tr>

@@ -233,7 +233,7 @@ class RealtimeLoadingNotificationTest extends TestCase
         Notification::fake();
         Storage::fake('local');
 
-        foreach (['22:00', '23:59', '00:00', '11:00'] as $movementTime) {
+        foreach (['22:00', '23:59', '00:00', '10:00'] as $movementTime) {
             $data = $this->validPermitData();
             $data['movement_time'] = $movementTime;
 
@@ -249,7 +249,7 @@ class RealtimeLoadingNotificationTest extends TestCase
         Notification::fake();
         Storage::fake('local');
 
-        foreach (['11:01', '12:00', '21:59'] as $movementTime) {
+        foreach (['10:01', '12:00', '21:59'] as $movementTime) {
             $data = $this->validPermitData();
             $data['movement_time'] = $movementTime;
 
@@ -266,7 +266,7 @@ class RealtimeLoadingNotificationTest extends TestCase
     {
         $this->get(route('loading.create'))
             ->assertOk()
-            ->assertSee('Diizinkan pukul 22.00 sampai 11.00 WITA keesokan harinya.');
+            ->assertSee('Diizinkan pukul 22.00 sampai 10.00 WITA keesokan harinya.');
     }
 
     public function test_loading_summary_updates_without_the_disabled_instruction_letter_field(): void

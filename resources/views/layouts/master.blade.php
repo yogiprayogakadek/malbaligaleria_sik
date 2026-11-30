@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <meta name="theme-color" content="#fce7f0">
+  <meta name="theme-color" content="#f1f5f9">
   <meta name="description" content="Portal perizinan resmi tenant Mal Bali Galeria untuk pengajuan izin loading barang, surat izin kerja, pameran, dan acara gedung.">
   <title>@yield('title', 'Mal Bali Galeria : Portal Izin Tenant')</title>
   <link rel="icon" type="image/png" href="{{ asset('logo.png') }}">
@@ -13,15 +13,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ asset('styles.css') }}?v={{ filemtime(public_path('styles.css')) }}">
-  @vite('resources/js/app.js')
+  @vite(['resources/css/app.css', 'resources/js/app.js'])
   <script src="{{ asset('sidebar.js') }}?v={{ filemtime(public_path('sidebar.js')) }}" defer></script>
   @stack('head')
   @stack('styles')
 </head>
 <body class="@yield('body-class', '')" @auth data-account-realtime="{{ Auth::id() }}" @endauth>
+  <a href="#mainContent" class="skip-link">Lewati ke konten utama</a>
 
-  <!-- SVG Icon Sprite -->
   <svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true">
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5V8h4M9 12h6M9 16h6"/></symbol>
@@ -56,6 +55,9 @@
     <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
   </svg>
 
   @yield('body')
@@ -65,7 +67,6 @@
     <span>Dikembangkan oleh Yogi Prayoga</span>
   </footer>
 
-  <!-- Toast Notifikasi Global -->
   <div id="toast" class="app-toast" role="status" aria-live="polite" aria-atomic="true">
     <span class="app-toast-icon" aria-hidden="true">
       <svg><use href="#i-info"/></svg>
@@ -82,7 +83,6 @@
   </div>
 
   <script nonce="{{ request()->attributes->get('csp_nonce') }}">
-    // Helper global notifikasi toast
     let toastTimer;
     window.showToast = function(msg, type = 'info') {
       const toast = document.getElementById('toast');

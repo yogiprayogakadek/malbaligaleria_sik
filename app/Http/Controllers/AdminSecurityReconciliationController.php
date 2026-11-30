@@ -56,7 +56,7 @@ class AdminSecurityReconciliationController extends Controller
             ->where(function ($query): void {
                 $query->whereRaw('DATE(security_gate_events.occurred_at) < DATE(loading_permits.start_date)')
                     ->orWhereRaw('DATE(security_gate_events.occurred_at) > DATE(loading_permits.end_date)')
-                    ->orWhereRaw("TIME(security_gate_events.occurred_at) > '11:00:00' AND TIME(security_gate_events.occurred_at) < '22:00:00'");
+                    ->orWhereRaw("TIME(security_gate_events.occurred_at) > '10:00:00' AND TIME(security_gate_events.occurred_at) < '22:00:00'");
             });
 
         return view('admin.security-reconciliation.index', [

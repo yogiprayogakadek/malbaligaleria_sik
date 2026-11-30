@@ -19,14 +19,13 @@
     <div class="permit-alert permit-alert--error" role="alert"><svg><use href="#i-info"/></svg><div><strong>Periksa kembali formulir:</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div></div>
   @endif
 
-  <x-permit-preparation
-    duration="5-10 menit"
-    validity="Maksimal 7 hari kalender"
-    :documents="['Rincian kegiatan dan kebutuhan akses event']" />
+  <x-permit-type-switcher active="event" />
 
-  <form id="eventPermitForm" action="{{ route('event-permits.store') }}" method="POST" novalidate data-permit-draft
-        data-draft-save-url="{{ route('permit-drafts.store', 'event') }}"
-        data-draft-clear-url="{{ route('permit-drafts.destroy', 'event') }}">
+  <div class="permit-form-workspace">
+    <div class="permit-form-main">
+      <form id="eventPermitForm" action="{{ route('event-permits.store') }}" method="POST" novalidate data-permit-draft
+            data-draft-save-url="{{ route('permit-drafts.store', 'event') }}"
+            data-draft-clear-url="{{ route('permit-drafts.destroy', 'event') }}">
     @csrf
     <input type="hidden" name="submission_token" value="{{ old('submission_token', $submissionToken) }}">
     <input type="hidden" name="draft_step" id="eventDraftStep" value="{{ old('draft_step', data_get($draft, 'draft_step', 1)) }}">
@@ -126,7 +125,22 @@
       <button type="button" class="btn-wizard-next" id="eventWizardNext"><span>Lanjut</span><svg><use href="#i-chevron-right"/></svg></button>
       <button type="submit" class="btn-wizard-submit" id="eventWizardSubmit" hidden><svg><use href="#i-check"/></svg><span class="btn-label" data-idle-label="Ajukan">Ajukan</span><span class="btn-spinner" aria-hidden="true"></span></button>
     </div>
-  </form>
+      </form>
+    </div>
+
+    <aside class="permit-context-rail" aria-label="Ketentuan izin event">
+      <h2>Persiapan Izin Event</h2>
+      <ul class="permit-context-list">
+        <li><svg><use href="#i-clock"/></svg><span>Estimasi pengisian: 5-10 menit</span></li>
+        <li><svg><use href="#i-calendar"/></svg><span>Masa berlaku: Maksimal 7 hari kalender</span></li>
+        <li><svg><use href="#i-file"/></svg><span>Data wajib: Rincian kegiatan dan kebutuhan akses event</span></li>
+        <li><svg><use href="#i-check"/></svg><span>Divisi pemeriksa: Event Promotion (EP)</span></li>
+      </ul>
+      <div style="padding-top: 12px; border-top: 1px solid var(--c-border); font-size: var(--text-xs); color: var(--c-text-2);">
+        Tersedia opsi penerbitan surat tambahan loading/unloading pukul 22.00 - 10.00 WITA tanpa mengisi formulir ulang.
+      </div>
+    </aside>
+  </div>
 </div>
 
 <div class="permit-submit-progress" id="eventSubmitProgress" role="status" aria-live="polite" hidden><div class="permit-submit-progress-panel"><div class="permit-submit-progress-spinner"></div><strong>Mengirim permohonan</strong><p>Jangan tutup halaman sampai proses selesai.</p></div></div>

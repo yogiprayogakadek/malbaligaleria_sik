@@ -7,12 +7,14 @@
     }
 
     const storageKey = 'mbg.desktop-sidebar-expanded';
-    let expanded = false;
+    const defaultExpanded = window.matchMedia('(min-width: 1200px)').matches;
+    let expanded = defaultExpanded;
 
     try {
-        expanded = window.localStorage.getItem(storageKey) === 'true';
+        const stored = window.localStorage.getItem(storageKey);
+        expanded = stored === null ? defaultExpanded : stored === 'true';
     } catch {
-        expanded = false;
+        expanded = defaultExpanded;
     }
 
     const applyState = () => {
@@ -34,7 +36,7 @@
     }
 
     function showTooltip(item) {
-        if (expanded || !window.matchMedia('(min-width: 768px)').matches) return;
+        if (expanded || !window.matchMedia('(min-width: 961px)').matches) return;
         const label = item.dataset.sidebarTooltip || item.getAttribute('aria-label') || item.getAttribute('title') || item.querySelector('.nav-label')?.textContent?.trim();
         if (!label) return;
 
@@ -65,7 +67,7 @@
         try {
             window.localStorage.setItem(storageKey, String(expanded));
         } catch {
-            // The sidebar still works when browser storage is unavailable.
+            // Sidebar remains operable when storage is unavailable.
         }
     });
 

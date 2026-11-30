@@ -13,7 +13,7 @@
     <div class="approval-verification-status {{ $valid ? 'is-valid' : 'is-invalid' }}">
       <svg aria-hidden="true"><use href="#i-{{ $valid ? 'shield-check' : 'info' }}"/></svg>
       <div>
-        <p>VERIFIKASI INVOICE DEPOSIT</p>
+        <span class="badge-status {{ $valid ? 'badge-status--approved' : 'badge-status--rejected' }}" style="margin-bottom: 6px;">Verifikasi Invoice Deposit</span>
         <h1 id="invoiceVerificationTitle">{{ $valid ? 'Invoice tercatat dan utuh' : 'Integritas invoice tidak valid' }}</h1>
       </div>
     </div>

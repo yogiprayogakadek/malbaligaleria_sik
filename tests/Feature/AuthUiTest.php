@@ -25,7 +25,7 @@ class AuthUiTest extends TestCase
             ->assertDontSee('Akses Staf')
             ->assertDontSee('Lanjut tanpa menggunakan akun');
 
-        $styles = file_get_contents(public_path('styles.css'));
+        $styles = file_get_contents(resource_path('css/layers/05-surfaces.css'));
 
         $this->assertStringContainsString('grid-template-areas: "form media"', $styles);
         $this->assertStringContainsString('flex: 0 0 clamp(210px, 34svh, 320px)', $styles);

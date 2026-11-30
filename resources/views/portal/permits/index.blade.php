@@ -8,7 +8,6 @@
   <div class="page-wrap">
     <div class="page-header">
       <div>
-        <p class="page-eyebrow">ARSIP DOKUMEN</p>
         <h1 id="historyTitle" class="page-title">Permohonan Saya</h1>
         <p class="page-subtitle">Riwayat permohonan surat izin operasional gedung Mal Bali Galeria.</p>
       </div>

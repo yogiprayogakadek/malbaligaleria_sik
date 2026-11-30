@@ -57,8 +57,8 @@ class StoreLoadingPermitRequest extends FormRequest
 
                     $minutes = ((int) $matches[1] * 60) + (int) $matches[2];
 
-                    if ($minutes > 11 * 60 && $minutes < 22 * 60) {
-                        $fail('Waktu loading atau unloading hanya diizinkan mulai pukul 22.00 sampai 11.00 WITA keesokan harinya.');
+                    if ($minutes > 10 * 60 && $minutes < 22 * 60) {
+                        $fail('Waktu loading atau unloading hanya diizinkan mulai pukul 22.00 sampai 10.00 WITA keesokan harinya.');
                     }
                 },
             ],

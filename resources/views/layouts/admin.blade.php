@@ -7,13 +7,8 @@
   <meta name="apple-mobile-web-app-title" content="MBG Admin">
 @endpush
 
-@push('styles')
-  <link rel="stylesheet" href="{{ asset('validator.css') }}?v={{ filemtime(public_path('validator.css')) }}">
-  <link rel="stylesheet" href="{{ asset('admin.css') }}?v={{ filemtime(public_path('admin.css')) }}">
-@endpush
-
 @section('body')
-<div class="app-shell admin-shell" id="appShell" data-desktop-sidebar
+<div class="app-shell admin-shell sidebar-expanded" id="appShell" data-desktop-sidebar
      data-validator-realtime="{{ Auth::id() }}"
      data-unread-count="{{ $unreadCount ?? 0 }}"
      data-pending-category="loading"
@@ -25,7 +20,11 @@
      data-push-destroy-url="{{ route('admin.push-subscriptions.destroy') }}">
   <aside class="desktop-sidebar" id="desktopSidebar" aria-label="Navigasi Admin">
     <a href="{{ route('admin.dashboard') }}" class="sidebar-logo" aria-label="Dashboard Admin">
-      <img src="{{ asset('logo.png') }}" alt="MBG" class="sidebar-logo-img">
+      <img src="{{ asset('logo.png') }}" alt="MBG" width="34" height="34" class="sidebar-logo-img">
+      <span class="sidebar-brand-copy">
+        <strong>Mal Bali Galeria</strong>
+        <small>Operations Admin</small>
+      </span>
     </a>
 
     <nav class="sidebar-nav" aria-label="Menu admin">
@@ -47,77 +46,79 @@
   </aside>
 
   <div class="content-shell">
-    <header class="topbar">
-      <div class="topbar-left">
-        <button type="button" class="topbar-btn topbar-sidebar-toggle" data-sidebar-toggle aria-controls="desktopSidebar" aria-expanded="false" aria-label="Buka menu samping" title="Buka menu">
-          <svg><use href="#i-menu"/></svg>
-        </button>
-        <a href="{{ route('admin.dashboard') }}" class="brand-mobile" aria-label="Dashboard Admin">
-          <img src="{{ asset('logo.png') }}" alt="Mal Bali Galeria" class="topbar-logo-mobile">
-        </a>
-      </div>
-      <div class="topbar-center"><span class="topbar-title">@yield('page-title', 'Administrasi Perizinan')</span></div>
-      <div class="topbar-right">
-        <span class="topbar-date" id="todayLabel"></span>
-        <a href="{{ route('admin.search') }}" class="topbar-btn" aria-label="Cari data perizinan" title="Cari data perizinan"><svg><use href="#i-search"/></svg></a>
-        <a href="{{ route('account.profile.edit') }}" class="topbar-btn" aria-label="Profil akun" title="Profil akun"><svg><use href="#i-user"/></svg></a>
-        <a href="{{ route('account.security.index') }}" class="topbar-btn" aria-label="Keamanan akun" title="Keamanan akun"><svg><use href="#i-lock"/></svg></a>
-        <div class="notif-wrapper">
-          <button type="button" class="topbar-btn notif-btn" id="validatorNotifBtn" aria-label="Notifikasi" aria-expanded="false" title="Notifikasi">
-            <svg><use href="#i-bell"/></svg>
-            <span class="notif-badge" data-notification-badge @if(($unreadCount ?? 0) === 0) hidden @endif></span>
+    <div class="workspace-surface">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="topbar-btn topbar-sidebar-toggle" data-sidebar-toggle aria-controls="desktopSidebar" aria-expanded="true" aria-label="Tutup menu samping" title="Tutup menu">
+            <svg><use href="#i-menu"/></svg>
           </button>
-          <div class="notif-dropdown" id="validatorNotifDropdown" hidden>
-            <div class="notif-dropdown-header">
-              <h3>Pemberitahuan Admin</h3>
-              <div class="notif-header-actions">
-                <span class="notif-count" data-notification-count @if(($unreadCount ?? 0) === 0) hidden @endif>{{ $unreadCount ?? 0 }} baru</span>
-                <form action="{{ route('admin.notifications.clear') }}" method="POST" data-notification-clear data-confirm="Hapus semua notifikasi?" @if(($notifications ?? collect())->isEmpty()) hidden @endif>
-                  @csrf
-                  <button type="submit" class="notif-clear-button"><svg><use href="#i-trash"/></svg><span>Hapus semua</span></button>
-                </form>
-              </div>
-            </div>
-            <div class="notif-list" id="validatorNotifList">
-              @forelse(($notifications ?? collect()) as $item)
-                <form action="{{ route('admin.notifications.read', $item) }}" method="POST" class="validator-notif-form">
-                  @csrf
-                  <button type="submit" class="notif-item unread">
-                    <span class="notif-icon notif-icon--blue"><svg><use href="#i-clock"/></svg></span>
-                    <span class="notif-body">
-                      <span class="notif-title">{{ $item->title }}</span>
-                      <span class="notif-desc">{{ $item->body }}</span>
-                      <span class="notif-time">{{ $item->created_at->diffForHumans() }}</span>
-                    </span>
-                  </button>
-                </form>
-              @empty
-                <div class="notif-empty" id="validatorNotifEmpty">
-                  <svg width="24" height="24"><use href="#i-bell"/></svg>
-                  <p>Belum ada pemberitahuan baru.</p>
-                </div>
-              @endforelse
-            </div>
-            <div class="push-settings" data-push-settings>
-              <div class="push-settings-copy">
-                <strong>Notifikasi perangkat</strong>
-                <span data-push-status>Memeriksa dukungan perangkat...</span>
-              </div>
-              <button type="button" class="push-settings-button" data-push-toggle>
-                <svg aria-hidden="true"><use href="#i-bell"/></svg><span>Aktifkan</span>
-              </button>
-            </div>
-            <div class="notif-dropdown-footer"><a href="{{ route('admin.loading.index', ['status' => 'pending']) }}">Lihat data menunggu</a></div>
-          </div>
+          <a href="{{ route('admin.dashboard') }}" class="brand-mobile" aria-label="Dashboard Admin">
+            <img src="{{ asset('logo.png') }}" alt="Mal Bali Galeria" width="30" height="30" class="topbar-logo-mobile">
+          </a>
         </div>
-        <form action="{{ route('logout') }}" method="POST" class="staff-logout-form">
-          @csrf
-          <button type="submit" class="topbar-btn" aria-label="Keluar" title="Keluar"><svg><use href="#i-logout"/></svg></button>
-        </form>
-      </div>
-    </header>
+        <div class="topbar-center"><span class="topbar-title">@yield('page-title', 'Administrasi Perizinan')</span></div>
+        <div class="topbar-right">
+          <span class="topbar-date" id="todayLabel"></span>
+          <a href="{{ route('admin.search') }}" class="topbar-btn" aria-label="Cari data perizinan" title="Cari data perizinan"><svg><use href="#i-search"/></svg></a>
+          <a href="{{ route('account.profile.edit') }}" class="topbar-btn" aria-label="Profil akun" title="Profil akun"><svg><use href="#i-user"/></svg></a>
+          <a href="{{ route('account.security.index') }}" class="topbar-btn" aria-label="Keamanan akun" title="Keamanan akun"><svg><use href="#i-lock"/></svg></a>
+          <div class="notif-wrapper">
+            <button type="button" class="topbar-btn notif-btn" id="validatorNotifBtn" aria-label="Notifikasi" aria-expanded="false" title="Notifikasi">
+              <svg><use href="#i-bell"/></svg>
+              <span class="notif-badge" data-notification-badge @if(($unreadCount ?? 0) === 0) hidden @endif></span>
+            </button>
+            <div class="notif-dropdown" id="validatorNotifDropdown" hidden>
+              <div class="notif-dropdown-header">
+                <h3>Pemberitahuan Admin</h3>
+                <div class="notif-header-actions">
+                  <span class="notif-count" data-notification-count @if(($unreadCount ?? 0) === 0) hidden @endif>{{ $unreadCount ?? 0 }} baru</span>
+                  <form action="{{ route('admin.notifications.clear') }}" method="POST" data-notification-clear data-confirm="Hapus semua notifikasi?" @if(($notifications ?? collect())->isEmpty()) hidden @endif>
+                    @csrf
+                    <button type="submit" class="notif-clear-button"><svg><use href="#i-trash"/></svg><span>Hapus semua</span></button>
+                  </form>
+                </div>
+              </div>
+              <div class="notif-list" id="validatorNotifList">
+                @forelse(($notifications ?? collect()) as $item)
+                  <form action="{{ route('admin.notifications.read', $item) }}" method="POST" class="validator-notif-form">
+                    @csrf
+                    <button type="submit" class="notif-item unread">
+                      <span class="notif-icon notif-icon--blue"><svg><use href="#i-clock"/></svg></span>
+                      <span class="notif-body">
+                        <span class="notif-title">{{ $item->title }}</span>
+                        <span class="notif-desc">{{ $item->body }}</span>
+                        <span class="notif-time">{{ $item->created_at->diffForHumans() }}</span>
+                      </span>
+                    </button>
+                  </form>
+                @empty
+                  <div class="notif-empty" id="validatorNotifEmpty">
+                    <svg width="24" height="24"><use href="#i-bell"/></svg>
+                    <p>Belum ada pemberitahuan baru.</p>
+                  </div>
+                @endforelse
+              </div>
+              <div class="push-settings" data-push-settings>
+                <div class="push-settings-copy">
+                  <strong>Notifikasi perangkat</strong>
+                  <span data-push-status>Memeriksa dukungan perangkat...</span>
+                </div>
+                <button type="button" class="push-settings-button" data-push-toggle>
+                  <svg aria-hidden="true"><use href="#i-bell"/></svg><span>Aktifkan</span>
+                </button>
+              </div>
+              <div class="notif-dropdown-footer"><a href="{{ route('admin.loading.index', ['status' => 'pending']) }}">Lihat data menunggu</a></div>
+            </div>
+          </div>
+          <form action="{{ route('logout') }}" method="POST" class="staff-logout-form">
+            @csrf
+            <button type="submit" class="topbar-btn" aria-label="Keluar" title="Keluar"><svg><use href="#i-logout"/></svg></button>
+          </form>
+        </div>
+      </header>
 
-    <main id="mainContent" tabindex="-1">@yield('content')</main>
+      <main id="mainContent" tabindex="-1">@yield('content')</main>
+    </div>
   </div>
 </div>
 
@@ -128,8 +129,8 @@
     <span class="validator-mobile-count" data-pending-count @if(($pendingTRCount ?? 0) === 0) hidden @endif>{{ $pendingTRCount > 99 ? '99+' : $pendingTRCount }}</span>
   </a>
   <a href="{{ route('admin.reports.index') }}" class="mobile-nav-item {{ request()->routeIs('admin.reports.*') ? 'active' : '' }}"><svg><use href="#i-file"/></svg><span>Laporan</span></a>
-  <a href="{{ route('admin.validators.index') }}" class="mobile-nav-item {{ request()->routeIs('admin.validators.*') ? 'active' : '' }}"><svg><use href="#i-user"/></svg><span>Validator</span></a>
-  <button type="button" class="mobile-nav-item {{ request()->routeIs('admin.health.*', 'admin.audit.*', 'admin.scanner-logs.*', 'admin.loading-evidence.*', 'admin.security-officers.*', 'admin.settings.*', 'admin.schedule.*', 'admin.search', 'admin.email-logs.*', 'admin.failed-jobs.*', 'admin.guide.*', 'admin.announcements.*', 'admin.data-maintenance.*', 'admin.form-presence.*', 'account.*') ? 'active' : '' }}" data-admin-menu-open aria-controls="adminMobileMenu" aria-expanded="false"><svg><use href="#i-menu"/></svg><span>Menu</span></button>
+  <a href="{{ route('scanner.index') }}" class="mobile-nav-item {{ request()->routeIs('scanner.*') ? 'active' : '' }}"><svg><use href="#i-scan"/></svg><span>Scanner</span></a>
+  <button type="button" class="mobile-nav-item {{ request()->routeIs('admin.validators.*', 'admin.health.*', 'admin.audit.*', 'admin.scanner-logs.*', 'admin.loading-evidence.*', 'admin.security-officers.*', 'admin.settings.*', 'admin.schedule.*', 'admin.search', 'admin.email-logs.*', 'admin.failed-jobs.*', 'admin.guide.*', 'admin.announcements.*', 'admin.data-maintenance.*', 'admin.form-presence.*', 'account.*') ? 'active' : '' }}" data-admin-menu-open aria-controls="adminMobileMenu" aria-expanded="false"><svg><use href="#i-menu"/></svg><span>Menu</span></button>
 </nav>
 
 <div class="admin-mobile-menu" id="adminMobileMenu" hidden>
@@ -178,6 +179,11 @@
   adminMenuOpen?.addEventListener('click', () => setAdminMenu(true));
   adminMobileMenu?.querySelectorAll('[data-admin-menu-close]').forEach(button => button.addEventListener('click', () => setAdminMenu(false)));
   document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && validatorNotifDropdown && !validatorNotifDropdown.hidden) {
+      validatorNotifDropdown.hidden = true;
+      validatorNotifBtn?.setAttribute('aria-expanded', 'false');
+      validatorNotifBtn?.focus();
+    }
     if (adminMobileMenu?.hidden) return;
     if (event.key === 'Escape') {
       setAdminMenu(false);

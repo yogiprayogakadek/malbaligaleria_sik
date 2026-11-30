@@ -35,7 +35,7 @@
       <x-revision-field :revision="$revision" label="Bentuk perizinan"><div class="pf-radio-group">@foreach(['in' => 'Barang Masuk', 'out' => 'Barang Keluar', 'both' => 'Masuk & Keluar'] as $value => $label)<label class="pf-radio"><input type="radio" name="direction" value="{{ $value }}" @checked(old('direction', $permit->direction) === $value) required><svg><use href="#i-truck"/></svg><span>{{ $label }}</span></label>@endforeach</div></x-revision-field>
     @endif
     @if($revision = $requested->get('movement_time'))
-      <x-revision-field :revision="$revision" label="Waktu loading / unloading"><div class="pf"><input name="movement_time" type="time" value="{{ old('movement_time', substr((string) $permit->movement_time, 0, 5)) }}" required><span class="pf-hint">Pukul 22.00 sampai 11.00 WITA keesokan harinya.</span></div></x-revision-field>
+      <x-revision-field :revision="$revision" label="Waktu loading / unloading"><div class="pf"><input name="movement_time" type="time" value="{{ old('movement_time', substr((string) $permit->movement_time, 0, 5)) }}" required><span class="pf-hint">Pukul 22.00 sampai 10.00 WITA keesokan harinya.</span></div></x-revision-field>
     @endif
     @if($revision = $requested->get('start_date'))
       <x-revision-field :revision="$revision" label="Tanggal mulai"><div class="pf"><input name="start_date" type="date" value="{{ old('start_date', $permit->start_date->toDateString()) }}" min="{{ now()->toDateString() }}" required></div></x-revision-field>

@@ -21,7 +21,7 @@ class PortalHelpTest extends TestCase
             ->assertSee('Maksimal 3 hari kalender')
             ->assertSee('Surat izin kerja umum maksimal 7 hari kalender')
             ->assertSee('Fit Out/Renovasi dan Pembongkaran mengikuti batas yang ditetapkan admin')
-            ->assertSee('22.00 sampai 11.00 WITA')
+            ->assertSee('22.00 sampai 10.00 WITA')
             ->assertSee('Ketentuan kegiatan Event Organizer dan tenant')
             ->assertSee('07.00 sampai 22.00 WITA')
             ->assertSee('10.00 sampai 22.00 WITA')
