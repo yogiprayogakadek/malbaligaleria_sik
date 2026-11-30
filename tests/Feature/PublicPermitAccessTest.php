@@ -39,4 +39,11 @@ class PublicPermitAccessTest extends TestCase
         $this->get(route('work-permits.create'))->assertOk();
         $this->get(route('event-permits.create'))->assertOk();
     }
+
+    public function test_digital_gate_pass_qr_fills_its_bordered_container(): void
+    {
+        $styles = file_get_contents(resource_path('css/layers/06-tenant-journey.css'));
+
+        $this->assertStringContainsString(".gate-pass-card .gate-pass-qr > svg {\n  width: 100%;\n  height: 100%;\n  stroke: none;", $styles);
+    }
 }
