@@ -148,6 +148,7 @@ class ScannerGateController extends Controller
                     PermitNotification::query()->create([
                         'user_id' => $reviewer->id,
                         'permit_id' => $permit->id,
+                        'workspace_division' => 'TR',
                         'type' => 'gate_evidence_uploaded',
                         'title' => $event->event === 'check_in' ? 'Foto Bukti Barang Masuk' : 'Foto Bukti Barang Keluar',
                         'body' => "{$officer->name} mengunggah foto bukti {$movement} untuk #{$lockedPermit->permit_number}.{$quantity}{$note}",

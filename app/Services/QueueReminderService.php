@@ -57,6 +57,7 @@ class QueueReminderService
             $notification = PermitNotification::query()->create([
                 'user_id' => $recipient->id,
                 'permit_id' => $permit->id,
+                'workspace_division' => 'TR',
                 'type' => 'manual_queue_reminder',
                 'title' => $title,
                 'body' => $body,

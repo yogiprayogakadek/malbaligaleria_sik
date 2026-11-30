@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\LoadingPermit;
 use App\Models\PermitNotification;
 use App\Models\WorkPermit;
+use App\Support\StaffNotificationWorkspace;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,13 +19,7 @@ class StaffNotificationFeedController extends Controller
         ]);
         $afterId = (int) ($validated['after_id'] ?? 0);
         $user = $request->user();
-        $workspaceDivision = match (true) {
-            $request->routeIs('mep.*') => 'MEP',
-            $request->routeIs('finance.*') => 'FIN',
-            $request->routeIs('ep.*') => 'EP',
-            $request->routeIs('tr.*') => 'TR',
-            default => $user->division,
-        };
+        $workspaceDivision = StaffNotificationWorkspace::resolve($request, $user);
         $readRoute = match (true) {
             $user->isAdmin() => 'admin.notifications.read',
             $user->isSecretary() => 'secretary.notifications.read',
@@ -35,7 +30,7 @@ class StaffNotificationFeedController extends Controller
             default => 'tr.notifications.read',
         };
         $notifications = PermitNotification::query()
-            ->where('user_id', $user->id)
+            ->visibleToWorkspace($user, $workspaceDivision)
             ->whereNull('read_at')
             ->where('id', '>', $afterId)
             ->orderBy('id')
@@ -57,6 +52,7 @@ class StaffNotificationFeedController extends Controller
                 'id' => $notification->id,
                 'title' => $notification->title,
                 'body' => $notification->body,
+                'workspace_division' => $notification->workspace_division,
                 'read_url' => route($readRoute, $notification),
                 'category' => $notification->work_permit_id ? 'work' : 'loading',
             ])->values(),

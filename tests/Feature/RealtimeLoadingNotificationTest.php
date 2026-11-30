@@ -49,6 +49,7 @@ class RealtimeLoadingNotificationTest extends TestCase
             LoadingPermitSubmitted::class,
             fn (LoadingPermitSubmitted $event) => $event->permit->user_id === null
                 && $event->pendingCount === 1
+                && $event->broadcastWith()['notification']['workspace_division'] === 'TR'
         );
 
         $permit = LoadingPermit::firstOrFail();

@@ -79,6 +79,7 @@ class WorkPermitWorkflowNotifier
                 $notification = PermitNotification::create([
                     'user_id' => $recipient->id,
                     'work_permit_id' => $permit->id,
+                    'workspace_division' => $division,
                     'type' => 'workflow_update',
                     'title' => $title,
                     'body' => $body,

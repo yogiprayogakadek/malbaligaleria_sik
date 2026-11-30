@@ -205,6 +205,7 @@ class EventPermitController extends Controller
                 $notification = PermitNotification::query()->create([
                     'user_id' => $recipient->id,
                     'work_permit_id' => $permit->id,
+                    'workspace_division' => 'EP',
                     'type' => 'pending_review',
                     'title' => 'Permohonan Surat Izin Event Baru',
                     'body' => "{$permit->contractor_name} mengajukan #{$permit->permit_number}.",

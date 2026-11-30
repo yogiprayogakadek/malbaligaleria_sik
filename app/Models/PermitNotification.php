@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -11,6 +12,7 @@ class PermitNotification extends Model
         'user_id',
         'permit_id',
         'work_permit_id',
+        'workspace_division',
         'type',
         'title',
         'body',
@@ -39,6 +41,17 @@ class PermitNotification extends Model
     public function isUnread(): bool
     {
         return $this->read_at === null;
+    }
+
+    public function scopeVisibleToWorkspace(Builder $query, User $user, ?string $workspaceDivision): Builder
+    {
+        $query->where('user_id', $user->id);
+
+        if ($user->isValidator() && in_array($workspaceDivision, ['TR', 'MEP', 'FIN', 'EP'], true)) {
+            $query->where('workspace_division', $workspaceDivision);
+        }
+
+        return $query;
     }
 
     public function markRead(): void

@@ -44,6 +44,7 @@ class LoadingPermitSubmitted implements ShouldBroadcast
                 'id' => $this->notification->id,
                 'title' => $this->notification->title,
                 'body' => $this->notification->body,
+                'workspace_division' => $this->notification->workspace_division,
                 'read_url' => route($readRoute, $this->notification),
             ],
             'permit' => [

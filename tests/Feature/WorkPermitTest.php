@@ -538,6 +538,7 @@ class WorkPermitTest extends TestCase
             'user_id' => $mep->id,
             'work_permit_id' => $permit->id,
             'permit_id' => null,
+            'workspace_division' => 'MEP',
         ]);
         $this->assertDatabaseHas('permit_notifications', [
             'user_id' => $admin->id,

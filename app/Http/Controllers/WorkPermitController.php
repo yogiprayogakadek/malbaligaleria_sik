@@ -239,6 +239,7 @@ class WorkPermitController extends Controller
                 $notification = PermitNotification::create([
                     'user_id' => $recipient->id,
                     'work_permit_id' => $permit->id,
+                    'workspace_division' => $permit->assigned_division,
                     'type' => 'pending_review',
                     'title' => 'Permohonan Izin Kerja Baru',
                     'body' => "{$permit->contractor_name} mengajukan #{$permit->permit_number}.",

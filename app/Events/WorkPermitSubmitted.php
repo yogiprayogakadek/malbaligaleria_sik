@@ -32,11 +32,13 @@ class WorkPermitSubmitted implements ShouldBroadcast
 
     public function broadcastWith(): array
     {
+        $workspaceDivision = $this->notification->workspace_division;
         $readRoute = match (true) {
             $this->notification->user?->isAdmin() => 'admin.notifications.read',
             $this->notification->user?->isSecretary() => 'secretary.notifications.read',
-            $this->notification->user?->division === 'TR' => 'tr.notifications.read',
-            $this->notification->user?->division === 'EP' => 'ep.notifications.read',
+            $workspaceDivision === 'TR' => 'tr.notifications.read',
+            $workspaceDivision === 'EP' => 'ep.notifications.read',
+            $workspaceDivision === 'FIN' => 'finance.notifications.read',
             default => 'mep.notifications.read',
         };
 
@@ -46,6 +48,7 @@ class WorkPermitSubmitted implements ShouldBroadcast
                 'id' => $this->notification->id,
                 'title' => $this->notification->title,
                 'body' => $this->notification->body,
+                'workspace_division' => $this->notification->workspace_division,
                 'read_url' => route($readRoute, $this->notification),
             ],
             'permit' => [

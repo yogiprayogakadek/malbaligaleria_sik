@@ -238,6 +238,9 @@ let notificationFeedSyncing = false;
 function handleStaffNotification(event, playSound = true) {
     if (!realtimeRoot || !event.notification) return;
 
+    const notificationWorkspace = realtimeRoot.dataset.notificationWorkspace;
+    if (notificationWorkspace && event.notification.workspace_division !== notificationWorkspace) return;
+
     const notificationId = Number(event.notification.id || 0);
     const latestId = Number(realtimeRoot.dataset.latestNotificationId || 0);
     if (notificationId && notificationId <= latestId) return;

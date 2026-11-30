@@ -40,6 +40,7 @@ use App\Observers\AuditableObserver;
 use App\Services\ClamAvMalwareScanner;
 use App\Services\MailSettingsConfigurator;
 use App\Services\OperationTimeline;
+use App\Support\StaffNotificationWorkspace;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
@@ -210,27 +211,16 @@ class AppServiceProvider extends ServiceProvider
 
             if (Auth::check()) {
                 $user = Auth::user();
-                $workspaceDivision = $user->division;
-                if ($user->isValidator()) {
-                    $routeDivision = match (true) {
-                        request()->routeIs('mep.*') => 'MEP',
-                        request()->routeIs('finance.*') => 'FIN',
-                        request()->routeIs('ep.*') => 'EP',
-                        request()->routeIs('tr.*') => 'TR',
-                        default => null,
-                    };
-                    $requestedDivision = strtoupper((string) request()->query('workspace'));
-                    $candidateDivision = $routeDivision ?: $requestedDivision;
-                    if ($candidateDivision !== '' && $user->canValidateDivision($candidateDivision)) {
-                        $workspaceDivision = $candidateDivision;
-                    }
-                }
-                $notifications = PermitNotification::where('user_id', $user->id)
+                $activeValidatorDivision = $view->getData()['activeValidatorDivision'] ?? null;
+                $workspaceDivision = StaffNotificationWorkspace::resolve(request(), $user, $activeValidatorDivision);
+                $notifications = PermitNotification::query()
+                    ->visibleToWorkspace($user, $workspaceDivision)
                     ->whereNull('read_at')
                     ->latest()
                     ->take(6)
                     ->get();
-                $unreadCount = PermitNotification::where('user_id', $user->id)
+                $unreadCount = PermitNotification::query()
+                    ->visibleToWorkspace($user, $workspaceDivision)
                     ->whereNull('read_at')
                     ->count();
 

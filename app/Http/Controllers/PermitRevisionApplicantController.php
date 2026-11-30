@@ -623,6 +623,7 @@ class PermitRevisionApplicantController extends Controller
             $notification = PermitNotification::create([
                 'user_id' => $recipient->id,
                 'permit_id' => $permit->id,
+                'workspace_division' => 'TR',
                 'type' => 'revision_submitted',
                 'title' => 'Perbaikan Permohonan Dikirim',
                 'body' => "Perbaikan #{$permit->permit_number} siap diperiksa kembali.",

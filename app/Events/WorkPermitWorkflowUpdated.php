@@ -32,11 +32,12 @@ class WorkPermitWorkflowUpdated implements ShouldBroadcast
     public function broadcastWith(): array
     {
         $user = $this->notification->user;
+        $workspaceDivision = $this->notification->workspace_division;
         $readRoute = match (true) {
             $user?->isAdmin() => 'admin.notifications.read',
-            $user?->division === 'FIN' => 'finance.notifications.read',
-            $user?->division === 'TR' => 'tr.notifications.read',
-            $user?->division === 'EP' => 'ep.notifications.read',
+            $workspaceDivision === 'FIN' => 'finance.notifications.read',
+            $workspaceDivision === 'TR' => 'tr.notifications.read',
+            $workspaceDivision === 'EP' => 'ep.notifications.read',
             default => 'mep.notifications.read',
         };
 
@@ -46,6 +47,7 @@ class WorkPermitWorkflowUpdated implements ShouldBroadcast
                 'id' => $this->notification->id,
                 'title' => $this->notification->title,
                 'body' => $this->notification->body,
+                'workspace_division' => $this->notification->workspace_division,
                 'read_url' => route($readRoute, $this->notification),
             ],
             'pending_count' => $this->pendingCount,

@@ -144,6 +144,7 @@ class PermitSlaMonitor
         foreach ($recipients as $recipient) {
             $attributes = [
                 'user_id' => $recipient->id,
+                'workspace_division' => $division,
                 'type' => $type,
                 'title' => $title,
                 'body' => $body,

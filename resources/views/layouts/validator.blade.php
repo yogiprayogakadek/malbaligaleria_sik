@@ -53,6 +53,7 @@
 <div class="app-shell sidebar-expanded" id="appShell" data-desktop-sidebar
      data-validator-realtime="{{ Auth::id() }}"
      data-unread-count="{{ $unreadCount ?? 0 }}"
+     data-notification-workspace="{{ $isSecretary ? '' : $validatorDivision }}"
      data-pending-category="{{ $pendingCategory }}"
      data-latest-notification-id="{{ ($notifications ?? collect())->max('id') ?? 0 }}"
      data-notification-feed-url="{{ route($validatorFeedRoute, ['category' => $pendingCategory]) }}"

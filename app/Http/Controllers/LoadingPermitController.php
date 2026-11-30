@@ -145,6 +145,7 @@ class LoadingPermitController extends Controller
                     $notification = PermitNotification::create([
                         'user_id' => $recipient->id,
                         'permit_id' => $permit->id,
+                        'workspace_division' => 'TR',
                         'type' => 'pending_review',
                         'title' => 'Permohonan Baru',
                         'body' => "{$permit->tenant_name} mengajukan {$permit->direction_label} #{$permit->permit_number}.",

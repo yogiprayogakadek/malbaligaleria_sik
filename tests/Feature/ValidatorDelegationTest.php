@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Events\WorkPermitWorkflowUpdated;
 use App\Http\Middleware\RequireSensitiveActionConfirmation;
+use App\Models\PermitNotification;
 use App\Models\User;
 use App\Models\ValidatorDelegation;
 use App\Models\WorkPermit;
@@ -175,8 +177,91 @@ class ValidatorDelegationTest extends TestCase
         $this->assertDatabaseHas('permit_notifications', [
             'user_id' => $validator->id,
             'work_permit_id' => $permit->id,
+            'workspace_division' => 'MEP',
             'title' => 'Permohonan baru',
         ]);
+
+        $notification = PermitNotification::query()->where('user_id', $validator->id)->sole();
+        $payload = (new WorkPermitWorkflowUpdated($notification, 'work', 1))->broadcastWith();
+        $this->assertSame('MEP', $payload['notification']['workspace_division']);
+        $this->assertStringContainsString('/mep/notifications/', $payload['notification']['read_url']);
+    }
+
+    public function test_delegate_bell_and_feed_are_isolated_to_the_active_workspace(): void
+    {
+        $validator = $this->user('validator', 'TR');
+        ValidatorDelegation::query()->create([
+            'validator_id' => $validator->id,
+            'division' => 'MEP',
+            'starts_on' => today(),
+            'ends_on' => today()->addDay(),
+            'reason' => 'Menggantikan pemeriksa Engineering sementara.',
+        ]);
+
+        $trNotification = PermitNotification::query()->create([
+            'user_id' => $validator->id,
+            'workspace_division' => 'TR',
+            'type' => 'pending_review',
+            'title' => 'Notifikasi khusus TR',
+            'body' => 'Hanya untuk ruang kerja TR.',
+        ]);
+        $mepNotification = PermitNotification::query()->create([
+            'user_id' => $validator->id,
+            'workspace_division' => 'MEP',
+            'type' => 'pending_review',
+            'title' => 'Notifikasi khusus MEP',
+            'body' => 'Hanya untuk ruang kerja Engineering.',
+        ]);
+        $legacyNotification = PermitNotification::query()->create([
+            'user_id' => $validator->id,
+            'type' => 'pending_review',
+            'title' => 'Notifikasi lama tanpa ruang kerja',
+            'body' => 'Tidak boleh tampil pada lonceng validator.',
+        ]);
+
+        $this->actingAs($validator)->get(route('tr.index'))
+            ->assertOk()
+            ->assertSee($trNotification->title)
+            ->assertDontSee($mepNotification->title)
+            ->assertDontSee($legacyNotification->title);
+
+        $this->actingAs($validator)->get(route('mep.index'))
+            ->assertOk()
+            ->assertSee($mepNotification->title)
+            ->assertDontSee($trNotification->title)
+            ->assertDontSee($legacyNotification->title);
+
+        $this->actingAs($validator)
+            ->getJson(route('mep.notifications.feed', ['after_id' => 0]))
+            ->assertOk()
+            ->assertJsonCount(1, 'notifications')
+            ->assertJsonPath('notifications.0.title', $mepNotification->title)
+            ->assertJsonPath('notifications.0.workspace_division', 'MEP');
+
+        $this->actingAs($validator)->post(route('mep.notifications.clear'))->assertRedirect();
+
+        $this->assertDatabaseMissing('permit_notifications', ['id' => $mepNotification->id]);
+        $this->assertDatabaseHas('permit_notifications', ['id' => $trNotification->id]);
+        $this->assertDatabaseHas('permit_notifications', ['id' => $legacyNotification->id]);
+    }
+
+    public function test_notification_from_a_previous_validator_division_is_hidden_but_retained(): void
+    {
+        $validator = $this->user('validator', 'TR');
+        $notification = PermitNotification::query()->create([
+            'user_id' => $validator->id,
+            'workspace_division' => 'TR',
+            'type' => 'pending_review',
+            'title' => 'Riwayat divisi sebelumnya',
+            'body' => 'Notifikasi ini tetap disimpan.',
+        ]);
+
+        $validator->update(['division' => 'MEP']);
+
+        $this->actingAs($validator)->get(route('mep.index'))
+            ->assertOk()
+            ->assertDontSee($notification->title);
+        $this->assertDatabaseHas('permit_notifications', ['id' => $notification->id]);
     }
 
     private function user(string $role, ?string $division = null): User
