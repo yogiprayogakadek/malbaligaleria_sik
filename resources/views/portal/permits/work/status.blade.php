@@ -19,6 +19,8 @@
     'deposit_invoice_issued' => 'Finance menerbitkan invoice security deposit',
     'payment_proof_uploaded' => 'Bukti pembayaran deposit dikirim ke Finance',
     'payment_verified' => 'Pembayaran deposit diverifikasi oleh Finance',
+    'admin_emergency_payment_verified' => 'Admin memverifikasi pembayaran deposit melalui validasi darurat',
+    'mep_final_decision' => 'Engineering memberikan keputusan akhir',
     'payment_revision_requested' => 'Finance meminta upload ulang bukti pembayaran',
     'work_completed' => 'Pekerjaan dinyatakan selesai',
     'refund_requested' => 'Permintaan pengembalian deposit diajukan',
@@ -58,7 +60,7 @@
       <div class="priority-action-head">
         <div>
           <h2 id="uploadPaymentTitle">Upload Bukti Pembayaran Security Deposit</h2>
-          <p class="page-subtitle" style="margin-top: 2px;">Transfer sesuai nominal pada invoice agar Finance dapat memverifikasi dan menerbitkan surat izin.</p>
+          <p class="page-subtitle" style="margin-top: 2px;">Transfer sesuai nominal pada invoice. Setelah Finance memverifikasi pembayaran, Engineering akan mengambil keputusan akhir atas izin kerja.</p>
         </div>
         @if($permit->deposit_invoice_path)
           <a href="{{ URL::temporarySignedRoute('work-permits.deposit-invoice.preview', now()->addMinutes(10), ['token' => $permit->applicant_token]) }}" class="btn-secondary">
@@ -83,6 +85,10 @@
     <div class="permit-alert permit-alert--info" style="margin-bottom: 18px;" role="status"><svg><use href="#i-clock"/></svg><span>Finance sedang menyiapkan invoice security deposit. Form bukti pembayaran akan tersedia setelah invoice diterbitkan.</span></div>
   @elseif($permit->status === 'payment_review')
     <div class="permit-alert permit-alert--info" style="margin-bottom: 18px;" role="status"><svg><use href="#i-clock"/></svg><span>Bukti pembayaran telah diterima dan sedang diverifikasi oleh Finance.</span></div>
+  @elseif($permit->status === 'mep_final_review' && $permit->payment_verified_at)
+    <div class="permit-alert permit-alert--info" style="margin-bottom: 18px;" role="status"><svg><use href="#i-clock"/></svg><span>Pembayaran deposit telah diverifikasi. Surat izin terbit setelah Engineering memberikan persetujuan akhir.</span></div>
+  @elseif($permit->status === 'rejected' && $permit->deposit_required && $permit->payment_verified_at)
+    <div class="permit-alert permit-alert--info" style="margin-bottom: 18px;" role="status"><svg><use href="#i-info"/></svg><span>Hubungi pengelola Mal Bali Galeria untuk pengembalian deposit secara manual.</span></div>
   @endif
 
   <x-active-permit-revisions :permit="$permit" :action-url="route('work-permits.revision.edit', $permit->applicant_token)" />
@@ -167,7 +173,7 @@
       @else
         <aside class="detail-card" aria-label="Status penerbitan surat">
           <h2 class="detail-card-title">Kartu Pas &amp; PDF Resmi</h2>
-          <p class="text-muted">Kartu pas digital berisi QR verifikasi Security dan tombol unduh surat izin resmi A4 akan tersedia otomatis setelah seluruh tahapan persetujuan selesai.</p>
+          <p class="text-muted">{{ $permit->status === 'rejected' ? 'Permohonan ditolak. Kartu pas dan surat izin resmi tidak tersedia.' : 'Kartu pas digital berisi QR verifikasi Security dan tombol unduh surat izin resmi A4 akan tersedia otomatis setelah seluruh tahapan persetujuan selesai.' }}</p>
         </aside>
       @endif
     </div>

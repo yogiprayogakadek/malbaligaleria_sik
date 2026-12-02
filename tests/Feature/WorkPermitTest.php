@@ -8,6 +8,9 @@ use App\Events\WorkPermitWorkflowUpdated;
 use App\Models\LoadingPermit;
 use App\Models\PermitNotification;
 use App\Models\User;
+use App\Models\ValidatorDelegation;
+use App\Models\WhatsappMessageLog;
+use App\Models\WhatsappSetting;
 use App\Models\WorkPermit;
 use App\Models\WorkPermitDurationSetting;
 use App\Notifications\WorkPermitApplicantMail;
@@ -17,6 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
@@ -791,7 +795,7 @@ class WorkPermitTest extends TestCase
             ->assertOk();
     }
 
-    public function test_deposit_workflow_runs_from_mep_amount_to_finance_verification(): void
+    public function test_deposit_workflow_requires_final_engineering_approval_after_finance_verification(): void
     {
         Event::fake([WorkPermitWorkflowUpdated::class]);
         Notification::fake();
@@ -851,18 +855,86 @@ class WorkPermitTest extends TestCase
             'work_permit_id' => $permit->id,
         ]);
 
-        $this->actingAs($finance)->post(route('finance.work-permits.verify', $permit->public_token), [
+        Queue::fake();
+        WhatsappSetting::query()->create([
+            'base_url' => 'http://192.168.0.253:3000',
+            'api_key' => 'test-api-key',
+            'session' => 'default',
+            'timeout' => 10,
+            'is_active' => true,
+            'notify_applicants' => true,
+        ]);
+        $delegate = $this->staff('validator', 'TR');
+        ValidatorDelegation::query()->create([
+            'validator_id' => $delegate->id,
+            'division' => 'MEP',
+            'starts_on' => today(),
+            'ends_on' => today()->addDay(),
+            'reason' => 'Menggantikan pemeriksa Engineering sementara.',
+        ]);
+        $admin = $this->staff('admin');
+        $secretary = $this->staff('secretary');
+        $optedOutMep = $this->staff('validator', 'MEP');
+        User::whereKey([$mep->id, $delegate->id, $finance->id, $tr->id, $admin->id, $secretary->id])
+            ->update(['whatsapp_notifications_enabled' => true]);
+        $optedOutMep->update(['whatsapp_notifications_enabled' => false]);
+
+        $this->actingAs($mep)->post(route('mep.work-permits.decision', $permit->public_token), [
+            'decision' => 'approved',
+        ])->assertConflict();
+
+        $verifyUrl = route('finance.work-permits.verify', $permit->public_token);
+        $this->actingAs($finance)->post($verifyUrl, [
             'decision' => 'verified',
             'notes' => 'Dana sesuai mutasi rekening.',
         ])->assertRedirect(route('finance.index'));
 
         $permit->refresh();
-        $this->assertSame('approved', $permit->status);
+        $this->assertSame('mep_final_review', $permit->status);
         $this->assertSame($finance->id, $permit->payment_verified_by);
-        $this->assertSame($mep->id, $permit->reviewed_by);
+        $this->assertSame('Dana sesuai mutasi rekening.', $permit->finance_notes);
+        $this->assertNull($permit->reviewed_by);
         $this->assertNotNull($permit->payment_verified_at);
+        $this->assertNull($permit->official_document_id);
+        Notification::assertSentOnDemandTimes(WorkPermitApplicantMail::class, 0);
+
+        $this->post($verifyUrl, ['decision' => 'verified'])->assertConflict();
+        $decisionUrl = route('mep.work-permits.decision', $permit->public_token);
+        $this->post($decisionUrl, ['decision' => 'approved'])->assertForbidden();
+        foreach ([$mep, $delegate] as $recipient) {
+            $this->assertDatabaseHas('permit_notifications', [
+                'user_id' => $recipient->id,
+                'work_permit_id' => $permit->id,
+                'workspace_division' => 'MEP',
+                'title' => 'Deposit Terverifikasi, Menunggu Engineering',
+            ]);
+        }
+        $logs = WhatsappMessageLog::query()->where('permit_type', 'work')->where('permit_id', $permit->id)->orderBy('user_id')->get();
+        $this->assertSame([$mep->id, $delegate->id], $logs->pluck('user_id')->all());
+        foreach ($logs as $log) {
+            $this->assertSame('staff', $log->recipient_kind);
+            $this->assertStringContainsString(route('staff.work-permits.show', $permit->public_token), $log->message);
+        }
+
+        auth()->logout();
+        $letterUrl = route('work-permits.letter', $permit->applicant_token);
+        $this->get(route('work-permits.status', $permit->applicant_token))->assertOk()
+            ->assertSee('Pembayaran deposit telah diverifikasi.')
+            ->assertDontSee('QR Code Verifikasi Pos Security')->assertDontSee($letterUrl, false);
+        $this->get($letterUrl)->assertNotFound();
+        $this->actingAs($delegate)->get(route('mep.index'))->assertOk()->assertSee($permit->permit_number);
+        $this->post($decisionUrl, ['decision' => 'approved'])->assertRedirect();
+
+        $permit->refresh();
+        $this->assertSame('approved', $permit->status);
+        $this->assertSame($delegate->id, $permit->reviewed_by);
         $this->assertNotNull($permit->official_document_id);
+        Storage::disk('local')->assertExists($permit->official_document_path);
         Notification::assertSentOnDemandTimes(WorkPermitApplicantMail::class, 1);
+        auth()->logout();
+        $this->get(route('work-permits.status', $permit->applicant_token))->assertOk()
+            ->assertSee('QR Code Verifikasi Pos Security')->assertSee($letterUrl, false);
+        $this->get($letterUrl)->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }
 
     public function test_finance_requires_a_reason_for_payment_revision_and_applicant_can_replace_proof(): void
@@ -897,15 +969,15 @@ class WorkPermitTest extends TestCase
         $this->assertSame('payment_review', $permit->fresh()->status);
     }
 
-    public function test_finance_approval_rolls_back_when_official_letter_cannot_be_sealed(): void
+    public function test_final_engineering_approval_rolls_back_when_official_letter_cannot_be_sealed(): void
     {
-        $finance = $this->staff('validator', 'FIN');
+        $mep = $this->staff('validator', 'MEP');
         $permit = WorkPermit::create(array_merge($this->modelData(), [
-            'status' => 'payment_review',
+            'status' => 'mep_final_review',
             'deposit_required' => true,
             'security_deposit' => true,
             'deposit_amount' => 1500000,
-            'deposit_set_by' => $this->staff('validator', 'MEP')->id,
+            'payment_verified_at' => now(),
         ]));
         $this->mock(PermitPdfService::class, function ($mock): void {
             $mock->shouldReceive('sealWorkPermit')->once()->andThrow(new \RuntimeException('PDF gagal dibuat.'));
@@ -913,8 +985,8 @@ class WorkPermitTest extends TestCase
         $this->withoutExceptionHandling();
 
         try {
-            $this->actingAs($finance)->post(route('finance.work-permits.verify', $permit->public_token), [
-                'decision' => 'verified',
+            $this->actingAs($mep)->post(route('mep.work-permits.decision', $permit->public_token), [
+                'decision' => 'approved',
             ]);
             $this->fail('Kegagalan penyegelan surat seharusnya diteruskan.');
         } catch (\RuntimeException $exception) {
@@ -922,10 +994,48 @@ class WorkPermitTest extends TestCase
         }
 
         $permit->refresh();
-        $this->assertSame('payment_review', $permit->status);
-        $this->assertNull($permit->payment_verified_at);
+        $this->assertSame('mep_final_review', $permit->status);
+        $this->assertNotNull($permit->payment_verified_at);
         $this->assertNull($permit->official_document_id);
-        $this->assertFalse($permit->statusLogs()->where('action', 'payment_verified')->exists());
+        $this->assertFalse($permit->statusLogs()->where('action', 'mep_final_decision')->exists());
+    }
+
+    public function test_engineering_rejection_preserves_payment_and_explains_manual_refund(): void
+    {
+        Notification::fake();
+        $mep = $this->staff('validator', 'MEP');
+        $finance = $this->staff('validator', 'FIN');
+        $tenant = $this->staff('tenant');
+        $permit = WorkPermit::create(array_merge($this->modelData(), [
+            'status' => 'mep_final_review',
+            'user_id' => $tenant->id,
+            'deposit_required' => true,
+            'security_deposit' => true,
+            'deposit_amount' => 1500000,
+            'payment_verified_at' => now(),
+            'payment_verified_by' => $finance->id,
+            'payment_proof_path' => 'permits/payment-proofs/transfer.jpg',
+        ]));
+        $url = route('mep.work-permits.decision', $permit->public_token);
+        $reason = 'Rencana kerja belum memenuhi ketentuan Engineering.';
+
+        $this->actingAs($mep)->post($url, ['decision' => 'rejected'])->assertSessionHasErrors('review_notes');
+        $this->post($url, ['decision' => 'rejected', 'review_notes' => $reason])->assertRedirect();
+
+        $permit->refresh();
+        $this->assertSame('rejected', $permit->status);
+        $this->assertSame($reason, $permit->review_notes);
+        $this->assertSame($finance->id, $permit->payment_verified_by);
+        $this->assertNotNull($permit->payment_verified_at);
+        $this->assertSame('permits/payment-proofs/transfer.jpg', $permit->payment_proof_path);
+        $this->assertNull($permit->official_document_id);
+        $this->assertDatabaseHas('permit_notifications', [
+            'user_id' => $tenant->id,
+            'work_permit_id' => $permit->id,
+            'body' => $reason.' Hubungi pengelola Mal Bali Galeria untuk pengembalian deposit secara manual.',
+        ]);
+        $this->actingAs($tenant)->get(route('work-permits.status', $permit->applicant_token))
+            ->assertOk()->assertSee('pengembalian deposit secara manual');
     }
 
     public function test_mep_decision_notifies_the_linked_tenant(): void

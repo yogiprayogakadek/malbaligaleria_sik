@@ -361,7 +361,12 @@ class MEPController extends Controller
         $permit = DB::transaction(function () use ($request, $token, $data, $assignments, $pdf): WorkPermit {
             $permit = WorkPermit::where('public_token', $token)->lockForUpdate()->firstOrFail();
             abort_unless($permit->assigned_division === 'MEP' && $permit->status === 'mep_final_review', 409, 'Permohonan belum siap untuk keputusan akhir.');
-            $assignments->ensureWorkAssignee($permit, $request->user());
+            if ($permit->deposit_required) {
+                abort_unless($request->user()->canValidateDivision('MEP'), 403);
+                abort_unless($permit->payment_verified_at, 409, 'Pembayaran deposit belum diverifikasi.');
+            } else {
+                $assignments->ensureWorkAssignee($permit, $request->user());
+            }
             $from = $permit->status;
             $permit->update([
                 'status' => $data['decision'],
@@ -384,10 +389,18 @@ class MEPController extends Controller
             return $permit;
         });
 
+        $approved = $permit->status === 'approved';
+        $message = $approved
+            ? 'Engineering telah menyetujui permohonan. Unduh surat izin resmi melalui halaman status.'
+            : ($permit->review_notes ?: 'Permohonan belum dapat disetujui.');
+        if (! $approved && $permit->deposit_required) {
+            $message .= ' Hubungi pengelola Mal Bali Galeria untuk pengembalian deposit secara manual.';
+        }
+
         $notifier->notifyApplicant(
             $permit,
-            $permit->status === 'approved' ? 'Permohonan Izin Kerja Disetujui' : 'Permohonan Izin Kerja Ditolak',
-            $permit->status === 'approved' ? 'Engineering telah memberikan persetujuan akhir.' : ($permit->review_notes ?: 'Permohonan belum dapat disetujui.'),
+            $approved ? 'Permohonan Izin Kerja Disetujui' : 'Permohonan Izin Kerja Ditolak',
+            $message,
             true,
         );
 

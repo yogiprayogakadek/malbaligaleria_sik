@@ -223,7 +223,7 @@ class WhatsappNotificationDispatcher
         );
     }
 
-    public function workStaff(WorkPermit $permit, string $event, string $title, string $body): void
+    public function workStaff(WorkPermit $permit, string $event, string $title, string $body, bool $includeObservers = true): void
     {
         $setting = WhatsappSetting::current();
         if (! $setting?->is_active) {
@@ -231,7 +231,7 @@ class WhatsappNotificationDispatcher
         }
 
         $staffMessage = $this->message($title, $permit->permit_number, $permit->status_label, $body, route('staff.work-permits.show', $permit->public_token));
-        $this->workRecipients($permit)->each(fn (User $user, int $index) => $this->dispatchStaff(
+        $this->workRecipients($permit, $includeObservers)->each(fn (User $user, int $index) => $this->dispatchStaff(
             $user,
             'work',
             $permit->id,
@@ -377,18 +377,18 @@ class WhatsappNotificationDispatcher
         };
     }
 
-    private function workRecipients(WorkPermit $permit): Collection
+    private function workRecipients(WorkPermit $permit, bool $includeObservers): Collection
     {
         $division = $permit->actionDivision() ?? $permit->assigned_division;
 
         return User::query()
             ->where('is_active', true)
             ->where('whatsapp_notifications_enabled', true)
-            ->where(function ($query) use ($division): void {
-                $query->whereIn('role', ['admin', 'secretary'])
-                    ->orWhere(function ($validator) use ($division): void {
-                        $validator->validatorForDivision($division);
-                    });
+            ->where(function ($query) use ($division, $includeObservers): void {
+                $query->where(fn ($validator) => $validator->validatorForDivision($division));
+                if ($includeObservers) {
+                    $query->orWhereIn('role', ['admin', 'secretary']);
+                }
             })
             ->orderBy('id')
             ->get();

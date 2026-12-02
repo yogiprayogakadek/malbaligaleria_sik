@@ -68,6 +68,7 @@ class AdminEmergencyValidationController extends Controller
             ]);
         $work = WorkPermit::query()
             ->whereIn('status', ['tr_review', 'ep_review', 'mep_review', 'payment_review', 'mep_final_review'])
+            ->where(fn ($query) => $query->where('status', '!=', 'mep_final_review')->orWhere('deposit_required', false))
             ->slaPriority()->limit(100)->get()
             ->map(fn (WorkPermit $permit): array => [
                 'kind' => 'work',

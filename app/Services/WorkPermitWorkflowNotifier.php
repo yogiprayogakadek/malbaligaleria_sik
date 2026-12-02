@@ -37,6 +37,16 @@ class WorkPermitWorkflowNotifier
         $this->whatsapp->workStaff($permit, $event, $title, $body);
     }
 
+    public function notifyMepAfterPaymentVerification(WorkPermit $permit, string $verifiedBy): void
+    {
+        $title = 'Deposit Terverifikasi, Menunggu Engineering';
+        $body = "{$verifiedBy} telah memverifikasi deposit {$permit->permit_number}. Buka permohonan untuk memberikan keputusan akhir.";
+        $logId = $permit->statusLogs()->where('to_status', 'mep_final_review')->latest('id')->value('id');
+
+        $this->notifyDivision($permit, 'MEP', $title, $body, 'work', WorkPermit::needsMepAction()->count(), false);
+        $this->whatsapp->workStaff($permit, 'payment_verified_'.$logId, $title, $body, includeObservers: false);
+    }
+
     private function notifyApplicantChannels(WorkPermit $permit, string $title, string $body, bool $sendEmail): void
     {
         if ($permit->user_id) {

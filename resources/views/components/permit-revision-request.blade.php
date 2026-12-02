@@ -102,7 +102,7 @@
           </div>
         </div>
         <div class="pf"><label for="deposit_notes">Catatan Management</label><textarea id="deposit_notes" name="deposit_notes" rows="3" maxlength="1000" placeholder="Dasar penetapan deposit atau catatan pemeriksaan">{{ old('deposit_notes', $permit->deposit_notes) }}</textarea></div>
-        <span class="pf-hint">Jika deposit diperlukan, invoice diterbitkan setelah tindak lanjut selesai. Surat terbit otomatis setelah Finance memverifikasi pembayaran.</span>
+        <span class="pf-hint">Jika deposit diperlukan, invoice tersedia setelah tindak lanjut selesai. Finance memverifikasi pembayaran sebelum Engineering mengambil keputusan akhir.</span>
       </div>
     @endif
     <div data-revision-submit @if(!$isMepPermit && $hasRevision !== '1' && $coordinationRequired !== '1') hidden @endif>

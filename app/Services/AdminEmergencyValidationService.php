@@ -78,6 +78,7 @@ class AdminEmergencyValidationService
             $locked = WorkPermit::query()->lockForUpdate()->findOrFail($permit->id);
             $from = $locked->status;
             abort_unless(in_array($from, ['tr_review', 'ep_review', 'mep_review', 'payment_review', 'mep_final_review'], true), 409, 'Tahap permohonan sudah berubah dan tidak dapat divalidasi dari halaman ini.');
+            abort_if($from === 'mep_final_review' && $locked->deposit_required, 403, 'Keputusan akhir izin berdeposit hanya dapat diberikan oleh Engineering.');
 
             [$to, $updates, $action] = $this->workTransition($locked, $admin, $data);
             $locked->update([...$updates, 'status' => $to]);
@@ -106,6 +107,7 @@ class AdminEmergencyValidationService
         }, 3);
 
         $automaticInvoiceIssued = false;
+        $paymentVerified = $permit->status === 'mep_final_review';
         if ($permit->status === 'awaiting_invoice') {
             if (DepositInvoiceSetting::current()->isAutomatic()) {
                 try {
@@ -138,6 +140,8 @@ class AdminEmergencyValidationService
                 false,
             );
             $this->workNotifier->notifyStaffWhatsapp($permit, 'admin_deposit_invoice_requested_'.$permit->updated_at->timestamp, 'Invoice Deposit Perlu Disiapkan', "Finance perlu mengunggah invoice deposit #{$permit->permit_number}.");
+        } elseif ($paymentVerified) {
+            $this->workNotifier->notifyMepAfterPaymentVerification($permit, 'Admin');
         } elseif (! $automaticInvoiceIssued) {
             [$title, $body] = $this->applicantMessage($permit);
             $this->workNotifier->notifyApplicant($permit, $title, $body, in_array($permit->status, ['approved', 'rejected'], true));
@@ -146,19 +150,6 @@ class AdminEmergencyValidationService
             $this->eventGroup->approved($permit);
         }
 
-        $latestAction = $permit->statusLogs()->latest('id')->value('action');
-        if ($permit->status === 'approved' && $latestAction === 'admin_emergency_payment_verified') {
-            $this->workNotifier->notifyDivision(
-                $permit,
-                'MEP',
-                'Deposit Terverifikasi, Surat Terbit',
-                "Admin telah memverifikasi deposit {$permit->permit_number}. Surat sudah diterbitkan dan tidak memerlukan keputusan lanjutan.",
-                'work',
-                WorkPermit::needsMepAction()->count(),
-                false,
-            );
-            $this->workNotifier->notifyStaffWhatsapp($permit, 'admin_payment_verified_'.$permit->updated_at->timestamp, 'Deposit Terverifikasi, Surat Terbit', "Admin telah memverifikasi deposit {$permit->permit_number}. Surat izin sudah diterbitkan otomatis.");
-        }
         $this->recordReason($permit, $admin, $data['emergency_reason']);
 
         return $permit;
@@ -227,12 +218,10 @@ class AdminEmergencyValidationService
         $this->requireDecision($data['decision'], ['verified', 'revision']);
         $verified = $data['decision'] === 'verified';
 
-        return [$verified ? 'approved' : 'payment_revision', [
+        return [$verified ? 'mep_final_review' : 'payment_revision', [
             'payment_verified_by' => $verified ? $admin->id : null,
             'payment_verified_at' => $verified ? now() : null,
             'finance_notes' => $notes,
-            'reviewed_by' => $verified ? ($permit->deposit_set_by ?: $permit->reviewed_by ?: $admin->id) : $permit->reviewed_by,
-            'reviewed_at' => $verified ? now() : $permit->reviewed_at,
         ], $verified ? 'admin_emergency_payment_verified' : 'admin_emergency_payment_revision'];
     }
 
@@ -246,13 +235,6 @@ class AdminEmergencyValidationService
     /** @return array{string, string} */
     private function applicantMessage(WorkPermit $permit): array
     {
-        $paymentApproved = $permit->status === 'approved'
-            && $permit->statusLogs()->latest('id')->value('action') === 'admin_emergency_payment_verified';
-
-        if ($paymentApproved) {
-            return ['Pembayaran Terverifikasi dan Surat Terbit', 'Security deposit telah diterima. Surat izin resmi sudah terbit dan dapat diunduh melalui halaman status.'];
-        }
-
         return match ($permit->status) {
             'approved' => ['Permohonan Izin Kerja Disetujui', 'Permohonan telah disetujui melalui prosedur validasi darurat admin.'],
             'rejected' => ['Permohonan Izin Kerja Ditolak', $permit->review_notes ?: 'Permohonan belum dapat disetujui.'],

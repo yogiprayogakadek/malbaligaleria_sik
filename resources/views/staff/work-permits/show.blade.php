@@ -372,7 +372,9 @@
               <form action="{{ route('mep.work-permits.coordination.complete', $permit->public_token) }}" method="POST" data-staff-action-progress="Menyelesaikan koordinasi MEP">@csrf<button type="submit" class="btn-primary"><svg aria-hidden="true"><use href="#i-check"/></svg>Koordinasi selesai</button></form>
             @endif
           @elseif($permit->status === 'mep_final_review')
-            @if(!$permit->deposit_required)
+            @if($permit->deposit_required)
+              <div class="permit-alert permit-alert--info"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Pembayaran deposit telah diverifikasi. Setujui permohonan untuk menerbitkan surat. Jika ditolak, pengelola menangani pengembalian deposit secara manual.</span></div>
+            @else
               <div class="permit-alert permit-alert--info"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Koordinasi telah selesai. Periksa kembali permohonan, kemudian terbitkan surat atau batalkan seluruh permintaan.</span></div>
             @endif
             <form action="{{ route('mep.work-permits.decision', $permit->public_token) }}" method="POST" class="tr-decision-form" data-staff-action-progress>
@@ -381,7 +383,7 @@
               <div class="permit-submit-actions"><button type="submit" name="decision" value="approved" class="btn-primary"><svg aria-hidden="true"><use href="#i-check"/></svg>{{ $permit->deposit_required ? 'Setujui Permohonan' : 'Simpan dan Terbitkan Surat' }}</button><button type="submit" name="decision" value="rejected" class="btn-danger-outline"><svg aria-hidden="true"><use href="#i-info"/></svg>{{ $permit->deposit_required ? 'Tolak Permohonan' : 'Batalkan Permintaan' }}</button></div>
             </form>
           @elseif($isDepositStage && $permit->deposit_required)
-            <div class="permit-alert permit-alert--info"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Keputusan deposit sudah tersimpan. Finance menangani invoice dan verifikasi pembayaran. Setelah dana disetujui, surat akan diterbitkan otomatis tanpa keputusan Engineering tambahan.</span></div>
+            <div class="permit-alert permit-alert--info"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Finance menangani invoice dan memverifikasi pembayaran. Setelah verifikasi selesai, permohonan kembali ke Engineering untuk keputusan akhir.</span></div>
           @elseif($permit->status === 'approved')
             <form action="{{ route('mep.work-permits.complete', $permit->public_token) }}" method="POST" data-staff-action-progress="Menyimpan penyelesaian pekerjaan">@csrf<button type="submit" class="btn-primary"><svg aria-hidden="true"><use href="#i-check"/></svg>Tandai Pekerjaan Selesai</button></form>
           @elseif($permit->status === 'completed' && $permit->deposit_required)
@@ -443,7 +445,7 @@
               <button type="submit" class="btn-primary"><svg aria-hidden="true"><use href="#i-file"/></svg>{{ $permit->deposit_invoice_path ? 'Ganti Invoice' : 'Kirim Invoice ke Pemohon' }}</button>
             </form>
           @elseif($permit->status === 'payment_review')
-            <p class="page-subtitle">Pastikan dana sebesar <strong>Rp {{ number_format((float) $permit->deposit_amount, 0, ',', '.') }}</strong> benar-benar masuk ke rekening. Konfirmasi akan langsung menerbitkan surat izin tanpa keputusan Engineering lanjutan.</p>
+            <p class="page-subtitle">Pastikan dana sebesar <strong>Rp {{ number_format((float) $permit->deposit_amount, 0, ',', '.') }}</strong> sudah masuk ke rekening. Konfirmasi meneruskan permohonan ke Engineering untuk keputusan akhir.</p>
             <form action="{{ route('finance.work-permits.verify', $permit->public_token) }}" method="POST" class="tr-decision-form" data-staff-action-progress>
               @csrf
               <div class="pf"><label for="finance_notes">Catatan Finance</label><textarea id="finance_notes" name="notes" rows="3" maxlength="1000" placeholder="Wajib diisi minimal 10 karakter jika meminta bukti ulang"></textarea><span class="pf-hint">Catatan wajib diisi jika memilih Minta Bukti Ulang.</span></div>

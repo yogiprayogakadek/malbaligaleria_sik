@@ -131,7 +131,7 @@
     <tr>
       <td class="authorization-copy">
         <strong>Pengesahan penerbit</strong>
-        <p>Invoice ini diterbitkan oleh sistem perizinan Mal Bali Galeria. Cantumkan nomor invoice pada keterangan pembayaran. Finance akan memeriksa dana sebelum surat izin diterbitkan.</p>
+        <p>Cantumkan nomor invoice pada keterangan pembayaran. Setelah Finance memverifikasi pembayaran, surat izin terbit jika Engineering menyetujui permohonan.</p>
         @if($signatureMethod === 'barcode')<p>Pindai QR untuk memeriksa identitas penerbit dan keutuhan file invoice.</p>@endif
       </td>
       <td class="signature-cell">

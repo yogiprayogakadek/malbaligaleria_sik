@@ -116,8 +116,7 @@ class AdminOperationalControlTest extends TestCase
             ['tr_review', 'TR', 'rejected', 'rejected', []],
             ['ep_review', 'EP', 'rejected', 'rejected', []],
             ['mep_review', 'MEP', 'require_deposit', 'awaiting_invoice', ['deposit_amount' => 1500000]],
-            ['payment_review', 'MEP', 'verified', 'approved', ['deposit_required' => true, 'deposit_amount' => 1500000]],
-            ['mep_final_review', 'MEP', 'rejected', 'rejected', ['deposit_required' => true, 'deposit_amount' => 1500000]],
+            ['mep_final_review', 'MEP', 'rejected', 'rejected', []],
         ];
 
         foreach ($cases as [$status, $division, $decision, $expected, $extra]) {
@@ -135,6 +134,37 @@ class AdminOperationalControlTest extends TestCase
             $this->actingAs($admin)->post(route('admin.emergency-validation.work', $permit), $payload)->assertRedirect();
             $this->assertSame($expected, $permit->fresh()->status);
         }
+    }
+
+    public function test_emergency_payment_verification_requires_a_final_engineering_decision(): void
+    {
+        Notification::fake();
+        Event::fake([WorkPermitWorkflowUpdated::class]);
+        $admin = $this->admin();
+        $permit = $this->workPermit([
+            'status' => 'payment_review',
+            'deposit_required' => true,
+            'security_deposit' => true,
+            'deposit_amount' => 1500000,
+        ]);
+        $url = route('admin.emergency-validation.work', $permit);
+        $payload = [
+            'decision' => 'verified',
+            'emergency_reason' => 'Validator Finance sedang tidak tersedia.',
+            'current_password' => 'password',
+        ];
+
+        $this->actingAs($admin)->post($url, $payload)->assertRedirect();
+        $permit->refresh();
+        $this->assertSame('mep_final_review', $permit->status);
+        $this->assertSame($admin->id, $permit->payment_verified_by);
+        $this->assertNotNull($permit->payment_verified_at);
+        $this->assertNull($permit->official_document_id);
+        $this->get(route('admin.emergency-validation.index'))
+            ->assertOk()->assertViewHas('items', fn ($items) => $items->isEmpty());
+
+        $this->post($url, [...$payload, 'decision' => 'approved'])->assertForbidden();
+        $this->assertSame('mep_final_review', $permit->fresh()->status);
     }
 
     private function admin(): User

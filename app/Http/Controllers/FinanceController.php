@@ -7,7 +7,6 @@ use App\Models\PermitNotification;
 use App\Models\WorkPermit;
 use App\Services\DepositInvoiceService;
 use App\Services\PermitAssignmentService;
-use App\Services\PermitPdfService;
 use App\Services\WorkPermitWorkflowNotifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -125,7 +124,6 @@ class FinanceController extends Controller
         string $token,
         WorkPermitWorkflowNotifier $notifier,
         PermitAssignmentService $assignments,
-        PermitPdfService $pdf,
     ): RedirectResponse {
         abort_if(
             $request->hasAny([
@@ -147,7 +145,7 @@ class FinanceController extends Controller
             ],
         ]);
 
-        $permit = DB::transaction(function () use ($request, $token, $data, $assignments, $pdf): WorkPermit {
+        $permit = DB::transaction(function () use ($request, $token, $data, $assignments): WorkPermit {
             $permit = WorkPermit::where('public_token', $token)->lockForUpdate()->firstOrFail();
             abort_unless($permit->assigned_division === 'MEP' && $permit->status === 'payment_review', 409, 'Bukti pembayaran sudah diproses.');
             $assignments->ensureWorkAssignee($permit, $request->user());
@@ -155,12 +153,10 @@ class FinanceController extends Controller
             $from = $permit->status;
             $verified = $data['decision'] === 'verified';
             $permit->update([
-                'status' => $verified ? 'approved' : 'payment_revision',
+                'status' => $verified ? 'mep_final_review' : 'payment_revision',
                 'payment_verified_by' => $verified ? $request->user()->id : null,
                 'payment_verified_at' => $verified ? now() : null,
                 'finance_notes' => $data['notes'] ?? null,
-                'reviewed_by' => $verified ? ($permit->deposit_set_by ?: $permit->reviewed_by ?: $request->user()->id) : $permit->reviewed_by,
-                'reviewed_at' => $verified ? now() : $permit->reviewed_at,
             ]);
             $permit->statusLogs()->create([
                 'actor_id' => $request->user()->id,
@@ -168,28 +164,13 @@ class FinanceController extends Controller
                 'to_status' => $permit->status,
                 'action' => $verified ? 'payment_verified' : 'payment_revision_requested',
                 'notes' => $data['notes'] ?? null,
-                'metadata' => $verified ? ['permit_issued_automatically' => true] : null,
             ]);
-
-            if ($verified) {
-                $pdf->sealWorkPermit($permit);
-            }
 
             return $permit->fresh();
         }, 3);
 
         if ($data['decision'] === 'verified') {
-            $notifier->notifyDivision(
-                $permit,
-                'MEP',
-                'Deposit Terverifikasi, Surat Terbit',
-                "Finance telah memverifikasi deposit #{$permit->permit_number}. Surat sudah diterbitkan dan tidak memerlukan keputusan lanjutan.",
-                'work',
-                WorkPermit::needsMepAction()->count(),
-                false,
-            );
-            $notifier->notifyStaffWhatsapp($permit, 'payment_verified_'.$permit->updated_at->timestamp, 'Deposit Terverifikasi, Surat Terbit', "Finance telah memverifikasi deposit #{$permit->permit_number}. Surat izin sudah diterbitkan otomatis.");
-            $notifier->notifyApplicant($permit, 'Pembayaran Terverifikasi dan Surat Terbit', 'Security deposit telah diterima. Surat izin resmi sudah terbit dan dapat diunduh melalui halaman status.', true);
+            $notifier->notifyMepAfterPaymentVerification($permit, 'Finance');
         } else {
             $notifier->notifyApplicant($permit, 'Bukti Pembayaran Perlu Diperbaiki', $data['notes']);
         }
