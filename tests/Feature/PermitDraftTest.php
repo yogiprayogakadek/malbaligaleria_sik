@@ -82,6 +82,21 @@ class PermitDraftTest extends TestCase
         ]);
     }
 
+    public function test_work_draft_restores_other_description_directly_after_the_radio_group(): void
+    {
+        $this->postJson(route('permit-drafts.store', 'work'), [
+            'work_category' => 'other',
+            'other_work_type' => 'other',
+            'other_work_description' => 'Perbaikan papan informasi',
+        ])->assertOk();
+
+        $this->get(route('work-permits.create'))
+            ->assertOk()
+            ->assertSeeInOrder(['id="otherWorkTypeOptions"', 'id="otherWorkDescriptionField"', 'id="includes_loading_material"'], false)
+            ->assertSee('name="other_work_type" value="other" checked', false)
+            ->assertSee('value="Perbaikan papan informasi"', false);
+    }
+
     public function test_event_draft_restores_all_five_steps_without_terms_or_submission_token(): void
     {
         $category = array_key_first(config('event-permits.categories'));

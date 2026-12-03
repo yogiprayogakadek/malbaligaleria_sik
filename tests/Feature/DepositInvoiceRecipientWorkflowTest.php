@@ -36,6 +36,8 @@ class DepositInvoiceRecipientWorkflowTest extends TestCase
         $this->actingAs($mep)->get(route('staff.work-permits.show', $permit->public_token))
             ->assertOk()
             ->assertSee('Tujuan penagihan invoice')
+            ->assertSee('nama penerima dan alamat penagihan dapat dikosongkan terlebih dahulu')
+            ->assertSee('tanpa mencetak alamat')
             ->assertSee('data-deposit-recipient', false);
 
         $this->actingAs($mep)->post(route('mep.work-permits.deposit', $permit->public_token), [

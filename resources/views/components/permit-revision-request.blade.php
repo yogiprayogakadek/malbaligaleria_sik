@@ -86,7 +86,8 @@
         <div class="deposit-recipient-section" data-deposit-recipient @if($depositChoice !== '1') hidden @endif>
           <div class="deposit-recipient-head">
             <h4 class="deposit-recipient-title">Tujuan penagihan invoice</h4>
-            <p class="deposit-recipient-note">Jika dikosongkan, invoice memakai data tenant dan kontraktor dari permohonan ({{ $defaultRecipientName }}) tanpa baris alamat.</p>
+            <p class="deposit-recipient-note">Jika masih diperlukan koordinasi langsung dengan tenant atau kontraktor, nama penerima dan alamat penagihan dapat dikosongkan terlebih dahulu. Setelah koordinasi selesai, lengkapi data tersebut sebelum mengonfirmasi tujuan penagihan.</p>
+            <p class="deposit-recipient-note">Jika data penagihan tetap kosong saat konfirmasi, invoice memakai nama dari permohonan ({{ $defaultRecipientName }}) tanpa mencetak alamat.</p>
           </div>
           <div class="pf">
             <label for="deposit_invoice_recipient_name">Nama penerima / perusahaan <span class="pf-optional">Opsional</span></label>

@@ -6,6 +6,7 @@
 @section('content')
 <div class="page-wrap page-wrap--narrow">
   @php
+    $statusUrl = \App\Support\ApplicantStatusUrl::loading($permit);
     $details = [
       ['label' => 'Unit Tenant', 'value' => $permit->tenant_name],
       ['label' => 'Bentuk Perizinan', 'value' => $permit->direction_label],
@@ -21,6 +22,7 @@
     subtitle="Permohonan izin loading barang telah tercatat dan segera diverifikasi oleh tim Tenant Relationship (TR)."
     reference-label="Nomor Surat Izin"
     :reference="$permit->permit_number"
+    :status-url="$statusUrl"
     :details="$details">
 
     <div class="permit-alert permit-alert--info" style="margin-bottom: 14px;" role="status">
@@ -42,17 +44,9 @@
     @endif
 
     <div class="page-actions">
+      <a href="{{ $statusUrl }}" class="btn-primary">Buka Status Permohonan</a>
       @auth
-        <a href="{{ route('loading.show', $permit->permit_number) }}" class="btn-primary">Lihat Detail Permohonan</a>
         <a href="{{ route('permits.index') }}" class="btn-secondary">Riwayat Permohonan</a>
-      @else
-        <button type="submit" form="quickTrackForm" class="btn-primary">Pantau Status Surat</button>
-        <form id="quickTrackForm" action="{{ route('loading.track') }}" method="POST" style="display:none;">
-          @csrf
-          <input type="hidden" name="permit_number" value="{{ $permit->permit_number }}">
-          <input type="hidden" name="phone" value="{{ $permit->applicant_phone }}">
-        </form>
-        <a href="{{ route('portal.track') }}" class="btn-secondary">Cek Status Permohonan</a>
       @endauth
     </div>
   </x-applicant-submission-receipt>

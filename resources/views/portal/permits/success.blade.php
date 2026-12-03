@@ -30,8 +30,8 @@
       </div>
 
       <div class="success-actions">
-        <a href="{{ route('permits.index') }}" class="btn-primary btn-primary--full">
-          Lihat permohonan saya
+        <a href="{{ route('portal.track') }}" class="btn-primary btn-primary--full">
+          Cek Status Permohonan
           <svg><use href="#i-arrow-right"/></svg>
         </a>
         <a href="{{ route('portal.dashboard') }}" class="btn-ghost btn-ghost--full">

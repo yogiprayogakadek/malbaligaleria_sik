@@ -22,9 +22,9 @@
   </div>
 
   <div class="receipt-ref-strip">
-    <div>
+    <div class="receipt-ref-number">
       <span class="gate-pass-code-label">{{ $referenceLabel }}</span>
-      <div class="gate-pass-code-value" id="refNumber" style="font-size: 1.375rem;">{{ $reference }}</div>
+      <div class="gate-pass-code-value" id="refNumber">{{ $reference }}</div>
     </div>
     <div class="receipt-ref-actions">
       <button type="button" class="btn-secondary" id="copyRefBtn" aria-label="Salin nomor surat">

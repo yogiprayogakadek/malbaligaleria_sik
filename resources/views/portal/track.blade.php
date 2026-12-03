@@ -146,13 +146,15 @@
       </div>
     @endif
 
-    <div class="permit-alert permit-alert--info">
-      <svg width="20" height="20"><use href="#i-help"/></svg>
-      <div>
-        <strong>Lupa Nomor Surat atau Kontak PIC?</strong>
-        <p style="margin: 2px 0 0;">Jika Anda mengajukan permohonan saat login, Anda dapat melihat seluruh riwayat surat di menu <a href="{{ route('permits.index') }}">Permohonan Saya</a>.</p>
+    @auth
+      <div class="permit-alert permit-alert--info">
+        <svg width="20" height="20"><use href="#i-help"/></svg>
+        <div>
+          <strong>Riwayat permohonan akun</strong>
+          <p style="margin: 2px 0 0;">Lihat izin yang diajukan dengan akun ini di <a href="{{ route('permits.index') }}">Permohonan Saya</a>.</p>
+        </div>
       </div>
-    </div>
+    @endauth
 
   </div>
 </section>

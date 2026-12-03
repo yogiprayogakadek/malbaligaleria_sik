@@ -468,10 +468,32 @@
   background: var(--c-surface-subtle);
 }
 
+.receipt-ref-number {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.receipt-ref-number .gate-pass-code-value {
+  font-size: 1.375rem;
+  overflow-wrap: anywhere;
+}
+
 .receipt-ref-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+@media (max-width: 540px) {
+  .receipt-card {
+    padding: 18px 14px;
+  }
+
+  .receipt-ref-strip {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px;
+  }
 }
 
 /* Human-Readable Chronological Timeline */

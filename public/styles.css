@@ -1380,6 +1380,8 @@ main {
 }
 
 .reference-box strong {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: 22px;
   letter-spacing: .04em;
   color: var(--c-accent);

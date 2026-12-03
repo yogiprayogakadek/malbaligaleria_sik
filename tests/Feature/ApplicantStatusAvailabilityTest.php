@@ -10,11 +10,28 @@ use App\Support\ApplicantStatusUrl;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class ApplicantStatusAvailabilityTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_loading_receipt_links_a_guest_directly_to_the_signed_status_page(): void
+    {
+        $this->freezeTime();
+        $owner = User::factory()->create(['role' => 'tenant', 'phone' => '081234567890']);
+        $loading = LoadingPermit::create($this->loadingData($owner));
+        $statusUrl = ApplicantStatusUrl::loading($loading);
+
+        $this->get(URL::temporarySignedRoute('loading.success', now()->addMinutes(5), [
+            'permitNumber' => $loading->permit_number,
+        ]))->assertOk()
+            ->assertSee('href="'.e($statusUrl).'" class="btn-primary"', false)
+            ->assertDontSee('Riwayat Permohonan');
+
+        $this->get($statusUrl)->assertOk()->assertSee($loading->permit_number);
+    }
 
     public function test_whatsapp_status_links_and_tracking_remain_available_outside_submission_hours(): void
     {

@@ -22,13 +22,6 @@
           <span class="nav-label">Beranda</span>
         </a>
 
-        <a href="{{ route('permits.index') }}"
-           class="nav-item {{ request()->routeIs('permits.*') ? 'active' : '' }}"
-           aria-label="Permohonan saya">
-          <svg><use href="#i-file"/></svg>
-          <span class="nav-label">Permohonan</span>
-        </a>
-
         <a href="{{ route('portal.track') }}"
            class="nav-item {{ request()->routeIs('portal.track') || request()->routeIs('loading.track') ? 'active' : '' }}"
            aria-label="Cek status">
@@ -187,26 +180,20 @@
     <svg><use href="#i-grid"/></svg>
     <span>Beranda</span>
   </a>
-  <a href="{{ route('permits.index') }}"
-     class="mobile-nav-item {{ request()->routeIs('permits.*') ? 'active' : '' }}">
-    <svg><use href="#i-file"/></svg>
-    <span>Permohonan</span>
-  </a>
   <button type="button" class="mobile-nav-fab" id="createShortcut" aria-label="Buat permohonan baru">
     <svg><use href="#i-plus"/></svg>
     <span>Ajukan</span>
   </button>
+  <a href="{{ route('portal.track') }}"
+     class="mobile-nav-item {{ request()->routeIs('portal.track') || request()->routeIs('loading.track') ? 'active' : '' }}">
+    <svg><use href="#i-search"/></svg>
+    <span>Cek Status</span>
+  </a>
   @if(Auth::check() && ((Auth::user()->role === 'validator' && Auth::user()->division === 'TR') || Auth::user()->role === 'admin'))
     <a href="{{ route('tr.index') }}"
        class="mobile-nav-item {{ request()->routeIs('tr.*') ? 'active' : '' }}">
       <svg><use href="#i-check"/></svg>
       <span>TR ({{ $pendingTRCount ?? 0 }})</span>
-    </a>
-  @else
-    <a href="{{ route('portal.track') }}"
-       class="mobile-nav-item {{ request()->routeIs('portal.track') || request()->routeIs('loading.track') ? 'active' : '' }}">
-      <svg><use href="#i-search"/></svg>
-      <span>Status</span>
     </a>
   @endif
   <a href="{{ route('portal.help') }}"

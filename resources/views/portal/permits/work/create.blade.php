@@ -154,14 +154,14 @@
           @error('other_work_type')<span class="pf-error">{{ $message }}</span>@enderror
         </div>
 
-        <div class="pf">
-          <label class="event-loading-option"><input type="hidden" name="includes_loading_material" value="0"><input id="includes_loading_material" type="checkbox" name="includes_loading_material" value="1" @checked($includesLoadingMaterial)><span><strong>Termasuk aktivitas loading / unloading barang</strong><small>Pilihan ini hanya dicantumkan dalam Surat Izin Kerja dan tidak membuat surat loading terpisah.</small></span></label>
-        </div>
-
         <div class="pf" id="otherWorkDescriptionField" hidden>
           <label for="other_work_description">Rincian Pekerjaan <span class="req">*</span></label>
           <div class="pf-wrap"><svg class="pf-icon"><use href="#i-wrench"/></svg><input id="other_work_description" name="other_work_description" value="{{ old('other_work_description', data_get($draft, 'other_work_description')) }}" minlength="3" maxlength="180" placeholder="Jelaskan pekerjaan yang dilakukan"></div>
           @error('other_work_description')<span class="pf-error">{{ $message }}</span>@enderror
+        </div>
+
+        <div class="pf">
+          <label class="event-loading-option"><input type="hidden" name="includes_loading_material" value="0"><input id="includes_loading_material" type="checkbox" name="includes_loading_material" value="1" @checked($includesLoadingMaterial)><span><strong>Termasuk aktivitas loading / unloading barang</strong><small>Pilihan ini hanya dicantumkan dalam Surat Izin Kerja dan tidak membuat surat loading terpisah.</small></span></label>
         </div>
 
         <div class="pf" id="rooftopNetworkOptions" hidden>
