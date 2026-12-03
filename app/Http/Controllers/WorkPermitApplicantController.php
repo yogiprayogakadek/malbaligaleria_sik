@@ -93,7 +93,7 @@ class WorkPermitApplicantController extends Controller
                 $paths[] = $path;
             }
 
-            DB::transaction(function () use ($permit, $data, $paths, $request): void {
+            $reportId = DB::transaction(function () use ($permit, $data, $paths, $request): int {
                 $locked = WorkPermit::query()->lockForUpdate()->findOrFail($permit->id);
                 abort_unless($locked->acceptsCompletionReport()
                     && ! $locked->completionReports()->where('status', 'pending')->exists(),
@@ -110,6 +110,8 @@ class WorkPermitApplicantController extends Controller
                     'action' => 'completion_report_uploaded',
                     'metadata' => ['completion_report_id' => $report->id],
                 ]);
+
+                return $report->id;
             });
         } catch (Throwable $exception) {
             Storage::disk('local')->delete($paths);
@@ -117,7 +119,8 @@ class WorkPermitApplicantController extends Controller
         }
 
         $notifier->notifyDivision($permit, 'MEP', 'Bukti Pekerjaan Perlu Diperiksa',
-            "Pemohon mengirim bukti penyelesaian untuk {$permit->permit_number}.", 'work', WorkPermit::needsMepAction()->count(), false);
+            "Pemohon mengirim bukti penyelesaian untuk {$permit->permit_number}.", 'work', WorkPermit::needsMepAction()->count(),
+            includeAdmins: false, whatsappEvent: 'completion_report_uploaded_'.$reportId);
 
         return redirect()->to(ApplicantStatusUrl::work($permit))->with('success', 'Bukti pekerjaan dikirim ke Engineering.');
     }

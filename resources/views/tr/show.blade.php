@@ -164,7 +164,7 @@
       @endif
 
       @if($permit->status === 'approved' && !$permit->revoked_at)
-        <section class="permit-revoke-panel permit-revoke-panel--tr-loading detail-card" aria-labelledby="revokeLoadingTitle">
+        <section class="permit-revoke-panel permit-revoke-panel--stacked detail-card" aria-labelledby="revokeLoadingTitle">
           <div><h2 id="revokeLoadingTitle" class="detail-card-title">Cabut surat izin</h2><p class="page-subtitle">QR dan unduhan surat akan langsung dinonaktifkan. Tindakan ini tetap tercatat dalam audit.</p></div>
           <form action="{{ route('staff.permit-revocations.loading', $permit->permit_number) }}" method="POST" data-confirm="Cabut surat izin ini? QR dan dokumen resmi tidak dapat digunakan lagi." data-staff-action-progress="Mencabut surat izin">
             @csrf

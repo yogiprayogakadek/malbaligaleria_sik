@@ -485,9 +485,9 @@
       @endif
 
       @if($canRevoke && $isApprovedOrBeyond)
-        <section class="permit-revoke-panel detail-card" aria-labelledby="revokeWorkTitle">
+        <section class="permit-revoke-panel permit-revoke-panel--stacked detail-card" aria-labelledby="revokeWorkTitle">
           <div><h2 id="revokeWorkTitle" class="detail-card-title">Cabut surat izin</h2><p class="page-subtitle">QR dan unduhan surat akan langsung dinonaktifkan. Status proses sebelumnya tetap tersimpan.</p></div>
-          <form action="{{ route('staff.permit-revocations.work', $permit->public_token) }}" method="POST" data-confirm="Cabut surat izin ini? QR dan dokumen resmi tidak dapat digunakan lagi." data-staff-action-progress="Mencabut surat izin" style="margin-top:12px;">
+          <form action="{{ route('staff.permit-revocations.work', $permit->public_token) }}" method="POST" data-confirm="Cabut surat izin ini? QR dan dokumen resmi tidak dapat digunakan lagi." data-staff-action-progress="Mencabut surat izin">
             @csrf
             <div class="pf">
               <label for="revocation_reason">Alasan pencabutan <span class="req">*</span></label>

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Contracts\MalwareScanner;
 use App\Events\WorkPermitSubmitted;
 use App\Events\WorkPermitWorkflowUpdated;
+use App\Jobs\SendWhatsappMessage;
 use App\Models\LoadingPermit;
 use App\Models\PermitNotification;
 use App\Models\User;
@@ -856,15 +857,7 @@ class WorkPermitTest extends TestCase
             'work_permit_id' => $permit->id,
         ]);
 
-        Queue::fake();
-        WhatsappSetting::query()->create([
-            'base_url' => 'http://192.168.0.253:3000',
-            'api_key' => 'test-api-key',
-            'session' => 'default',
-            'timeout' => 10,
-            'is_active' => true,
-            'notify_applicants' => true,
-        ]);
+        $this->enableWhatsapp();
         $delegate = $this->staff('validator', 'TR');
         ValidatorDelegation::query()->create([
             'validator_id' => $delegate->id,
@@ -1067,9 +1060,26 @@ class WorkPermitTest extends TestCase
         Event::fake([WorkPermitWorkflowUpdated::class]);
         Notification::fake();
         Storage::fake('local');
+        $this->enableWhatsapp();
 
         $mep = $this->staff('validator', 'MEP');
         $finance = $this->staff('validator', 'FIN');
+        $delegate = $this->staff('validator', 'TR');
+        $inactiveFinance = $this->staff('validator', 'FIN', false);
+        $optedOutMep = $this->staff('validator', 'MEP');
+        $admin = $this->staff('admin');
+        User::whereKey([$mep->id, $finance->id, $delegate->id, $inactiveFinance->id, $admin->id])
+            ->update(['whatsapp_notifications_enabled' => true]);
+        $optedOutMep->update(['whatsapp_notifications_enabled' => false]);
+        foreach (['MEP', 'FIN'] as $division) {
+            ValidatorDelegation::query()->create([
+                'validator_id' => $delegate->id,
+                'division' => $division,
+                'starts_on' => today(),
+                'ends_on' => today()->addDay(),
+                'reason' => 'Menggantikan validator sementara.',
+            ]);
+        }
         $permit = WorkPermit::create(array_merge($this->modelData(), [
             'status' => 'mep_final_review',
             'security_deposit' => true,
@@ -1110,6 +1120,10 @@ class WorkPermitTest extends TestCase
         ])->assertConflict();
         $this->assertSame(1, $permit->completionReports()->count());
         $this->assertCount(2, Storage::disk('local')->allFiles('permits/work/completion-reports'));
+        $staffLogs = WhatsappMessageLog::query()->where('permit_type', 'work')->where('permit_id', $permit->id)->where('recipient_kind', 'staff');
+        $firstUploadLogs = (clone $staffLogs)->where('event', 'completion_report_uploaded_'.$report->id)->orderBy('user_id')->get();
+        $this->assertSame([$mep->id, $delegate->id], $firstUploadLogs->pluck('user_id')->all());
+        $this->assertStringContainsString(route('staff.work-permits.show', $permit->public_token), $firstUploadLogs->first()->message);
 
         $this->assertDatabaseHas('permit_notifications', [
             'user_id' => $mep->id, 'work_permit_id' => $permit->id, 'workspace_division' => 'MEP', 'title' => 'Bukti Pekerjaan Perlu Diperiksa',
@@ -1133,8 +1147,11 @@ class WorkPermitTest extends TestCase
         $this->get($statusUrl)->assertOk()->assertSee('Lampirkan foto hasil pekerjaan yang lebih jelas.')->assertSee('Kirim Bukti Ulang');
         $this->post($uploadUrl, ['attachments' => [UploadedFile::fake()->image('hasil-baru.jpg')]])->assertRedirect();
         $latest = $permit->completionReports()->latest('id')->firstOrFail();
+        $this->assertSame([$mep->id, $delegate->id], (clone $staffLogs)
+            ->where('event', 'completion_report_uploaded_'.$latest->id)->orderBy('user_id')->pluck('user_id')->all());
         $this->actingAs($mep)->post($reviewUrl, ['report_id' => $report->id, 'decision' => 'approved'])->assertConflict();
         $this->post($reviewUrl, ['report_id' => $latest->id, 'decision' => 'approved'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($reviewUrl, ['report_id' => $latest->id, 'decision' => 'approved'])->assertConflict();
         $this->assertSame('refund_processing', $permit->fresh()->status);
         $this->assertSame('approved', $latest->fresh()->status);
         $this->assertSame(2, $permit->completionReports()->count());
@@ -1142,9 +1159,20 @@ class WorkPermitTest extends TestCase
         $this->assertDatabaseHas('permit_notifications', [
             'user_id' => $finance->id, 'work_permit_id' => $permit->id, 'workspace_division' => 'FIN', 'title' => 'Pengembalian Deposit Perlu Diproses',
         ]);
+        $financeDetailUrl = route('staff.work-permits.show', ['token' => $permit->public_token, 'workspace' => 'FIN']);
+        $transitionId = $permit->statusLogs()->where('action', 'completion_report_approved')->sole()->id;
+        $refundLogs = (clone $staffLogs)->where('event', 'refund_processing_'.$transitionId)->orderBy('user_id')->get();
+        $this->assertSame([$finance->id, $delegate->id], $refundLogs->pluck('user_id')->all());
+        foreach ($refundLogs as $log) {
+            $this->assertStringContainsString($financeDetailUrl, $log->message);
+        }
+        $this->assertSame(6, $staffLogs->count());
+        foreach ($staffLogs->pluck('id') as $logId) {
+            Queue::assertPushed(SendWhatsappMessage::class, fn (SendWhatsappMessage $job) => $job->messageLogId === $logId);
+        }
+        $this->actingAs($delegate)->get($financeDetailUrl)->assertOk()->assertSee('Catat Deposit Dikembalikan');
         $this->actingAs($finance)->get(route('finance.index'))->assertOk()->assertSee($permit->permit_number);
-        $this->get(route('staff.work-permits.show', ['token' => $permit->public_token, 'workspace' => 'FIN']))
-            ->assertOk()->assertSee('Catat Deposit Dikembalikan');
+        $this->get($financeDetailUrl)->assertOk()->assertSee('Catat Deposit Dikembalikan');
         $this->post($refundUrl, $makeRefund(5000001))->assertUnprocessable();
         $this->post($refundUrl, [
             'refund_amount' => 5000000,
@@ -1166,6 +1194,31 @@ class WorkPermitTest extends TestCase
         $this->get($statusUrl)->assertOk()->assertSee('Lihat Bukti Pengembalian')->assertSee('Rp 5.000.000');
         $this->get(URL::temporarySignedRoute('work-permits.refund-proof', now()->addMinutes(10), ['token' => $permit->applicant_token]))
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_starting_a_legacy_refund_notifies_finance_once(): void
+    {
+        Notification::fake();
+        $this->enableWhatsapp();
+        $mep = $this->staff('validator', 'MEP');
+        $finance = $this->staff('validator', 'FIN');
+        User::whereKey([$mep->id, $finance->id])->update(['whatsapp_notifications_enabled' => true]);
+        $permit = WorkPermit::create(array_merge($this->modelData(), [
+            'status' => 'completed',
+            'deposit_required' => true,
+            'payment_verified_at' => now(),
+        ]));
+
+        $url = route('mep.work-permits.refund.start', $permit->public_token);
+        $this->actingAs($mep)->post($url)->assertRedirect();
+        $this->post($url)->assertConflict();
+        $this->assertSame('refund_processing', $permit->fresh()->status);
+        $transitionId = $permit->statusLogs()->where('action', 'refund_started')->sole()->id;
+        $log = WhatsappMessageLog::query()->where('permit_type', 'work')->where('permit_id', $permit->id)->sole();
+        $this->assertSame($finance->id, $log->user_id);
+        $this->assertSame('refund_processing_'.$transitionId, $log->event);
+        $this->assertStringContainsString(route('staff.work-permits.show', ['token' => $permit->public_token, 'workspace' => 'FIN']), $log->message);
+        Queue::assertPushed(SendWhatsappMessage::class, fn (SendWhatsappMessage $job) => $job->messageLogId === $log->id);
     }
 
     public function test_completion_evidence_requires_an_eligible_permit_and_valid_attachments(): void
@@ -1551,6 +1604,19 @@ class WorkPermitTest extends TestCase
             'id_doc_path' => 'permits/work/id-docs/test.jpg',
             'status' => 'mep_review',
         ];
+    }
+
+    private function enableWhatsapp(): void
+    {
+        Queue::fake();
+        WhatsappSetting::query()->create([
+            'base_url' => 'http://192.168.0.253:3000',
+            'api_key' => 'test-api-key',
+            'session' => 'default',
+            'timeout' => 10,
+            'is_active' => true,
+            'notify_applicants' => true,
+        ]);
     }
 
     private function staff(string $role, ?string $division = null, bool $active = true): User

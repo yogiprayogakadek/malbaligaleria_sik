@@ -224,15 +224,19 @@ class WhatsappNotificationDispatcher
         );
     }
 
-    public function workStaff(WorkPermit $permit, string $event, string $title, string $body, bool $includeObservers = true): void
+    public function workStaff(WorkPermit $permit, string $event, string $title, string $body, bool $includeObservers = true, ?string $division = null): void
     {
         $setting = WhatsappSetting::current();
         if (! $setting?->is_active) {
             return;
         }
 
-        $staffMessage = $this->message($title, $permit->permit_number, $permit->status_label, $body, route('staff.work-permits.show', $permit->public_token));
-        $this->workRecipients($permit, $includeObservers)->each(fn (User $user, int $index) => $this->dispatchStaff(
+        $parameters = ['token' => $permit->public_token];
+        if ($division !== null && $division !== $permit->assigned_division) {
+            $parameters['workspace'] = $division;
+        }
+        $staffMessage = $this->message($title, $permit->permit_number, $permit->status_label, $body, route('staff.work-permits.show', $parameters));
+        $this->workRecipients($division ?? $permit->actionDivision() ?? $permit->assigned_division, $includeObservers)->each(fn (User $user, int $index) => $this->dispatchStaff(
             $user,
             'work',
             $permit->id,
@@ -378,10 +382,8 @@ class WhatsappNotificationDispatcher
         };
     }
 
-    private function workRecipients(WorkPermit $permit, bool $includeObservers): Collection
+    private function workRecipients(string $division, bool $includeObservers): Collection
     {
-        $division = $permit->actionDivision() ?? $permit->assigned_division;
-
         return User::query()
             ->where('is_active', true)
             ->where('whatsapp_notifications_enabled', true)
