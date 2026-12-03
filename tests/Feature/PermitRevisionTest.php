@@ -9,6 +9,8 @@ use App\Models\WhatsappMessageLog;
 use App\Models\WhatsappSetting;
 use App\Models\WorkPermit;
 use App\Services\PermitRevisionService;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
@@ -21,18 +23,35 @@ class PermitRevisionTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_revision_field_picker_keeps_checkbox_and_labels_aligned(): void
+    public function test_validator_panels_render_their_revision_fields_inside_the_same_form_dialog(): void
     {
-        $styles = file_get_contents(public_path('styles.css'));
-        $component = file_get_contents(resource_path('views/components/permit-revision-request.blade.php'));
+        $tr = $this->validator('TR', '081200000001');
+        $mep = $this->validator('MEP', '081200000002');
+        $ep = $this->validator('EP', '081200000003');
+        $loading = $this->loadingPermit();
+        $trWork = $this->workPermit();
+        $mepWork = $this->workPermit(['assigned_division' => 'MEP', 'status' => 'mep_review']);
+        $event = $this->workPermit(['permit_kind' => 'event', 'assigned_division' => 'EP', 'status' => 'ep_review']);
+        $cases = [
+            [$tr, route('tr.show', $loading->permit_number), PermitRevisionService::LOADING_FIELDS],
+            [$tr, route('staff.work-permits.show', $trWork->public_token), PermitRevisionService::WORK_FIELDS],
+            [$mep, route('staff.work-permits.show', $mepWork->public_token), PermitRevisionService::WORK_FIELDS],
+            [$ep, route('staff.work-permits.show', $event->public_token), PermitRevisionService::EVENT_FIELDS],
+        ];
 
-        $this->assertIsString($styles);
-        $this->assertIsString($component);
-        $this->assertStringContainsString('grid-template-columns: 20px minmax(0, 1fr);', $styles);
-        $this->assertStringContainsString('align-items: start;', $styles);
-        $this->assertStringContainsString('min-height: 64px;', $styles);
-        $this->assertStringContainsString('aria-expanded=', $component);
-        $this->assertStringContainsString("classList.toggle('is-selected', checkbox.checked)", $component);
+        foreach ($cases as [$validator, $url, $fields]) {
+            $response = $this->actingAs($validator)->get($url)->assertOk();
+            $document = new DOMDocument;
+            $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $xpath = new DOMXPath($document);
+            $form = '//form[@data-revision-request-form]';
+            $dialog = $form.'/dialog[@id="revisionPicker"]';
+
+            $checkboxes = $xpath->query($dialog.'//input[@name="fields[]"]');
+            $this->assertSame(array_keys($fields), array_map(fn ($input) => $input->getAttribute('value'), iterator_to_array($checkboxes)));
+            $this->assertSame(count($fields), $xpath->query($form.'//input[@name="fields[]"]')->length);
+            $this->assertSame(0, $xpath->query($dialog.'//input[@name="coordination_required" or @name="deposit_required"]')->length);
+        }
     }
 
     public function test_tr_can_request_structured_loading_revisions(): void
@@ -77,6 +96,12 @@ class PermitRevisionTest extends TestCase
 
         $this->assertSame('pending', $permit->fresh()->status);
         $this->assertDatabaseCount('permit_revisions', 0);
+        $this->get(route('tr.show', $permit->permit_number))
+            ->assertOk()
+            ->assertSee('data-revision-reopen', false)
+            ->assertSee('aria-describedby="revision_reason_error_applicant_phone"', false)
+            ->assertSee('>Pendek</textarea>', false)
+            ->assertSee('1 field dipilih');
     }
 
     public function test_loading_revision_page_requires_owner_or_signed_url(): void
@@ -560,12 +585,12 @@ class PermitRevisionTest extends TestCase
         ]);
     }
 
-    private function validator(string $division): User
+    private function validator(string $division, ?string $phone = null): User
     {
         return User::factory()->create([
             'role' => 'validator',
             'division' => $division,
-            'phone' => '0812000000'.random_int(10, 99),
+            'phone' => $phone ?? '0812000000'.random_int(10, 99),
         ]);
     }
 
