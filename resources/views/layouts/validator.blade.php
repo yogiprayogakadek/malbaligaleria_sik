@@ -31,7 +31,7 @@
     'MEP' => ['mep', 'work', 'action', [['action', 'Antrean', 'clock'], ['all', 'Semua', 'file'], ['approved', 'Disetujui', 'check'], ['refunded', 'Dikembalikan', 'info']]],
     'FIN' => ['finance', 'finance', 'action', [['action', 'Perlu Tindakan', 'clock'], ['awaiting_invoice', 'Invoice', 'file'], ['payment_review', 'Verifikasi', 'check'], ['payment_revision', 'Revisi', 'info'], ['all', 'Semua', 'file']]],
     'EP' => ['ep', 'work', 'ep_review', [['ep_review', 'Antrean', 'clock'], ['all', 'Semua', 'file'], ['approved', 'Disetujui', 'check'], ['rejected', 'Ditolak', 'info']]],
-    'SEC' => ['security', 'all', 'all', [['all', 'Semua Tervalidasi', 'file'], ['today', 'Hari Ini', 'clock']]],
+    'SEC' => ['security', 'all', 'today', [['today', 'Hari Ini', 'clock'], ['all', 'Semua Surat', 'file']]],
     default => $isTrWorkContext
       ? ['tr', 'work', 'tr_review', [['tr_review', 'Antrean', 'clock'], ['all', 'Semua', 'file'], ['approved', 'Disetujui', 'check'], ['rejected', 'Ditolak', 'info']]]
       : ['tr', 'loading', 'pending', [['pending', 'Antrean', 'clock'], ['all', 'Semua', 'file'], ['approved', 'Disetujui', 'check'], ['rejected', 'Ditolak', 'info']]],
@@ -44,7 +44,7 @@
   $validatorPushStoreRoute = $validatorPrefix . '.push-subscriptions.store';
   $validatorPushDestroyRoute = $validatorPrefix . '.push-subscriptions.destroy';
   $validatorRoutePattern = $isTrWorkContext ? 'tr.work-permits.*' : $validatorPrefix . '.*';
-  $isValidatorQueueRoute = !request()->routeIs('tr.loading-evidence.*') && request()->routeIs($validatorRoutePattern);
+  $isValidatorQueueRoute = !request()->routeIs('tr.loading-evidence.*', 'security.gate-history') && request()->routeIs($validatorRoutePattern);
   $validatorDivisionLabel = $validatorDivision === 'MEP' ? 'Engineering' : $validatorDivision;
   $staffRoleLabel = $isSecretary ? 'Secretary' : 'Validator ' . $validatorDivisionLabel;
   $notificationHeading = $isSecretary ? 'Pemberitahuan Permohonan' : 'Pemberitahuan ' . $validatorDivisionLabel;

@@ -130,6 +130,7 @@ Route::prefix('secretary')->name('secretary.')->middleware(['auth', EnsureSecret
 
 Route::prefix('security')->name('security.')->middleware(['auth', EnsureSecurityValidator::class])->group(function () {
     Route::get('/', [SecurityController::class, 'index'])->name('index');
+    Route::get('/gate-history', [SecurityController::class, 'gateHistory'])->name('gate-history');
     Route::get('/permits/loading/{permit}/letter', [SecurityController::class, 'downloadLoadingPermit'])->middleware('throttle:20,1')->name('permits.loading.letter');
     Route::get('/permits/work/{permit}/letter', [SecurityController::class, 'downloadWorkPermit'])->middleware('throttle:20,1')->name('permits.work.letter');
     Route::post('/notifications/clear', [StaffNotificationController::class, 'clear'])->name('notifications.clear');

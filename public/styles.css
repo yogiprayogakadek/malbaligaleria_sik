@@ -6891,6 +6891,72 @@ body.permit-submit-pending {
   gap: 20px;
 }
 
+.security-dashboard-page .page-header > div { min-width: 0; }
+.security-dashboard-page .page-header > a { flex-shrink: 0; }
+
+.security-permit-heading {
+  display: grid;
+  padding: 18px 20px;
+  gap: 14px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.security-permit-heading h2,
+.security-permit-heading p { margin: 0; }
+.security-permit-heading h2 { font-size: 16px; }
+.security-permit-heading p { font-size: 13px; color: #475569; margin-top: 4px; }
+
+.security-permit-filters { display: grid; gap: 12px; }
+.security-filter-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, .65fr);
+  gap: 12px;
+}
+
+.security-history-search { grid-template-columns: minmax(0, 420px); }
+.security-filter-fields label { display: grid; gap: 5px; min-width: 0; font-size: 13px; font-weight: 600; }
+.security-filter-fields input,
+.security-filter-fields select {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #64748b;
+  border-radius: 8px;
+  background: #fff;
+  color: #0f172a;
+  font-size: 14px;
+}
+
+.security-filter-fields :is(input, select):focus-visible,
+.security-dashboard-page :is(a, button):focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+.security-filter-actions,
+.security-permit-actions,
+.security-permit-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.security-permit-table .dt-table .security-permit-actions { justify-content: flex-end; }
+.security-filter-actions .btn-dt-action,
+.security-permit-actions .btn-dt-action,
+.security-gate-header .btn-dt-action { min-height: 44px; }
+.security-permit-pagination {
+  justify-content: space-between;
+  border-top: 1px solid #e2e8f0;
+  padding: 12px 20px;
+  color: #475569;
+  font-size: 13px;
+}
+
+.security-usage-neutral { background: #f1f5f9; color: #334155; }
+
 .security-permit-table .dt-perpage-wrap {
   display: none;
 }
@@ -6908,6 +6974,11 @@ body.permit-submit-pending {
 }
 
 .security-gate-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 18px 20px;
   border-bottom: 1px solid #eef2f7;
 }
@@ -6930,7 +7001,7 @@ body.permit-submit-pending {
 
 .security-gate-list article {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   padding: 13px 20px;
@@ -6941,23 +7012,29 @@ body.permit-submit-pending {
   border-bottom: 0;
 }
 
-.security-gate-list article strong {
+.security-gate-event,
+.security-gate-reference,
+.security-gate-record {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
   min-width: 0;
-  overflow: hidden;
-  color: #243247;
+  overflow-wrap: anywhere;
+  color: #475569;
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.security-gate-reference strong {
+  color: #243247;
 }
 
 .security-gate-list article time {
-  color: #64748b;
+  color: #475569;
   font-size: 12px;
-  white-space: nowrap;
 }
 
 .security-gate-status {
-  width: max-content;
+  max-width: 100%;
   padding: 4px 9px;
   border-radius: 999px;
   font-size: 11px;
@@ -6972,6 +7049,11 @@ body.permit-submit-pending {
 .security-gate-status--out {
   background: #eaf2ff;
   color: #245fac;
+}
+
+.security-gate-status--supplemental {
+  background: #f1f5f9;
+  color: #334155;
 }
 
 .security-gate-empty {
@@ -6992,6 +7074,11 @@ body.permit-submit-pending {
     gap: 14px;
   }
 
+  .security-dashboard-page .page-header { flex-wrap: wrap; }
+  .security-filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .security-filter-fields > label:first-child { grid-column: 1 / -1; }
+  .security-history-search { grid-template-columns: minmax(0, 1fr); }
+
   .security-permit-card .dt-mobile-detail-grid {
     margin: 0;
     padding: 0 14px 14px;
@@ -6999,7 +7086,7 @@ body.permit-submit-pending {
 
   .security-permit-card .dt-mobile-card-footer .btn-dt-action {
     width: 100%;
-    min-height: 40px;
+    min-height: 44px;
     justify-content: center;
   }
 
@@ -7009,13 +7096,9 @@ body.permit-submit-pending {
   }
 
   .security-gate-list article {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
     padding: 12px 14px;
-  }
-
-  .security-gate-list article time {
-    grid-column: 2;
-    white-space: normal;
   }
 }
 

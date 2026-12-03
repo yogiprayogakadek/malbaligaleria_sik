@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\LoadingPermit;
 use App\Models\SecurityGateEvent;
+use App\Models\SecurityOfficer;
 use App\Models\User;
 use App\Models\WorkPermit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -57,7 +59,7 @@ class SecurityPermitAccessTest extends TestCase
             'revoked_at' => now(),
         ]);
 
-        $this->actingAs($security)->get(route('security.index'))
+        $this->actingAs($security)->get(route('security.index', ['status' => 'all']))
             ->assertOk()
             ->assertSee($loading->permit_number)
             ->assertSee($work->permit_number)
@@ -72,11 +74,12 @@ class SecurityPermitAccessTest extends TestCase
             ->assertDontSee(route('scanner.index', ['token' => $completedLoading->barcode_token]), false)
             ->assertDontSee($revoked->permit_number);
 
-        $this->actingAs($security)->get(route('security.index', ['status' => 'today']))
+        $this->actingAs($security)->get(route('security.index'))
             ->assertOk()
             ->assertDontSee($loading->permit_number)
-            ->assertSee($work->permit_number)
-            ->assertSee($event->permit_number);
+            ->assertDontSee($work->permit_number)
+            ->assertSee($event->permit_number)
+            ->assertViewHas('permits', fn (LengthAwarePaginator $permits) => $permits->total() === 1);
 
         $this->actingAs($security)->get(route('security.index', ['q' => 'Festival']))
             ->assertOk()
@@ -84,10 +87,118 @@ class SecurityPermitAccessTest extends TestCase
             ->assertDontSee($loading->permit_number)
             ->assertDontSee($work->permit_number);
 
-        $this->actingAs($security)->get(route('security.index', ['q' => 'panel listrik']))
+        $this->actingAs($security)->get(route('security.index', ['status' => 'completed', 'q' => 'panel listrik']))
             ->assertOk()
             ->assertSee($work->permit_number)
             ->assertDontSee($event->permit_number);
+    }
+
+    public function test_security_filters_operational_status_and_permit_type_before_pagination(): void
+    {
+        $security = $this->security();
+        $this->travelTo(today('Asia/Makassar')->setTime(14, 20));
+        $matches = collect(range(1, 11))->map(fn (int $index) => $this->workPermit([
+            'contractor_name' => "Kontraktor Acara Uji {$index}",
+            'permit_kind' => 'event',
+            'reviewed_at' => now()->subMinutes($index),
+        ]));
+        $upcoming = $this->workPermit(['permit_kind' => 'event', 'contractor_name' => 'Kontraktor Acara Uji', 'start_date' => today()->addDay()]);
+        $expired = $this->workPermit(['permit_kind' => 'event', 'contractor_name' => 'Kontraktor Acara Uji', 'end_date' => today()->subDay()]);
+        foreach (['rejected', 'ep_review'] as $status) {
+            $this->workPermit(['permit_kind' => 'event', 'contractor_name' => 'Kontraktor Acara Uji', 'status' => $status]);
+        }
+        $this->workPermit(['permit_kind' => 'event', 'contractor_name' => 'Kontraktor Acara Uji', 'revoked_at' => now()]);
+        $this->workPermit(['contractor_name' => 'Kontraktor Acara Uji']);
+        $this->workPermit(['permit_kind' => 'event', 'contractor_name' => 'Kata Kunci Lain']);
+        $filters = ['status' => 'today', 'type' => 'event', 'q' => 'acara uji', 'per_page' => 10];
+
+        $this->actingAs($security)->get(route('security.index', $filters))->assertOk()
+            ->assertViewHas('permits', fn (LengthAwarePaginator $permits) => $permits->total() === 11 && $permits->count() === 10)
+            ->assertSee($matches->first()->permit_number)->assertDontSee($matches->last()->permit_number)
+            ->assertSee(route('security.index', [...$filters, 'page' => 2]));
+        $this->get(route('security.index', [...$filters, 'page' => 2]))->assertOk()
+            ->assertViewHas('permits', fn (LengthAwarePaginator $permits) => $permits->total() === 11 && $permits->count() === 1)
+            ->assertSee($matches->last()->permit_number);
+        foreach (['upcoming' => $upcoming, 'expired' => $expired] as $status => $permit) {
+            $this->get(route('security.index', [...$filters, 'status' => $status]))->assertOk()
+                ->assertViewHas('permits', fn (LengthAwarePaginator $permits) => $permits->total() === 1)
+                ->assertSee($permit->permit_number)->assertDontSee(route('scanner.index', ['token' => $permit->public_token]), false);
+        }
+    }
+
+    public function test_only_eligible_completed_loading_permits_offer_a_supplemental_photo_action(): void
+    {
+        $eligible = $this->loadingPermit(['direction' => 'both', 'item_count' => 100]);
+        $this->gateEvent($eligible, ['item_quantity' => 40]);
+        $this->gateEvent($eligible, ['item_quantity' => 60]);
+        $withPhoto = $this->loadingPermit(['direction' => 'both']);
+        $this->gateEvent($withPhoto, ['evidence_path' => 'scanner/evidence/masuk.jpg', 'event' => 'check_in']);
+        $this->gateEvent($withPhoto);
+        $expired = $this->loadingPermit(['direction' => 'both', 'end_date' => today()->subDay()]);
+        $this->gateEvent($expired);
+        $outOnly = $this->loadingPermit(['direction' => 'out']);
+        $this->gateEvent($outOnly, ['item_quantity' => null]);
+        $partial = $this->loadingPermit(['direction' => 'both', 'item_count' => 100]);
+        $this->gateEvent($partial, ['item_quantity' => 60]);
+
+        $this->actingAs($this->security())->get(route('security.index', ['status' => 'completed', 'type' => 'loading']))->assertOk()
+            ->assertViewHas('permits', fn (LengthAwarePaginator $permits) => $permits->total() === 4)
+            ->assertSee(route('scanner.index', ['token' => $eligible->barcode_token]), false)
+            ->assertSee('Buka Scanner untuk Tambah Foto')
+            ->assertDontSee(route('scanner.index', ['token' => $withPhoto->barcode_token]), false)
+            ->assertDontSee(route('scanner.index', ['token' => $expired->barcode_token]), false)
+            ->assertDontSee(route('scanner.index', ['token' => $outOnly->barcode_token]), false)
+            ->assertDontSee(route('scanner.index', ['token' => $partial->barcode_token]), false);
+        $this->get(route('security.index', ['type' => 'loading']))->assertOk()
+            ->assertViewHas('permits', fn (LengthAwarePaginator $permits) => $permits->total() === 1)
+            ->assertSee(route('scanner.index', ['token' => $partial->barcode_token]), false)
+            ->assertDontSee('Buka Scanner untuk Tambah Foto');
+    }
+
+    public function test_gate_history_is_separate_searchable_and_keeps_supplements_out_of_inbound_counts(): void
+    {
+        $this->travelTo(today('Asia/Makassar')->setTime(14, 20));
+        $security = $this->security();
+        $permit = $this->loadingPermit(['tenant_name' => 'Tenant Riwayat']);
+        $other = $this->loadingPermit(['tenant_name' => 'Tenant Lain']);
+        $officer = SecurityOfficer::query()->create([
+            'name' => 'Petugas Uji Pos', 'officer_id' => 'SEC-UJI-POS', 'whatsapp' => '6281200009910', 'pin_hash' => 'unused-in-this-test',
+        ]);
+
+        foreach (range(1, 21) as $index) {
+            $this->gateEvent($permit, ['occurred_at' => now()->subMinutes($index), 'item_quantity' => 60, 'security_officer_id' => $officer->id]);
+        }
+        $this->gateEvent($other, ['event' => 'check_in', 'item_quantity' => null, 'occurred_at' => now()->subHour()]);
+        $supplement = $this->gateEvent($permit, ['event' => 'check_in', 'item_quantity' => null, 'is_supplemental' => true, 'security_officer_id' => $officer->id]);
+
+        $this->get(route('security.gate-history'))->assertRedirect(route('login'));
+        $this->actingAs(User::factory()->create(['role' => 'validator', 'division' => 'TR', 'phone' => '081200009911']))
+            ->get(route('security.gate-history'))->assertForbidden();
+        $this->actingAs($security)->get(route('security.index', ['status' => 'expired', 'q' => 'Tidak ada']))->assertOk()
+            ->assertViewHas('gateEvents', fn ($events) => $events->count() === 5 && $events->first()->id === $supplement->id)
+            ->assertSee('Riwayat Pencatatan di Pos')->assertSee('Foto masuk pelengkap')
+            ->assertSee('Petugas Uji Pos')->assertSee('Diunggah '.now()->format('d M Y, H:i').' WITA')
+            ->assertSee('60 koli')->assertSee('1 catatan masuk dan 21 catatan keluar')
+            ->assertDontSee($other->tenant_name);
+
+        $this->get(route('security.gate-history', ['q' => 'Tenant Riwayat']))->assertOk()
+            ->assertViewHas('gateEvents', fn (LengthAwarePaginator $events) => $events->total() === 22 && $events->count() === 20)
+            ->assertSee(route('security.gate-history', ['q' => 'Tenant Riwayat', 'page' => 2]))
+            ->assertDontSee($other->tenant_name);
+        $this->get(route('security.gate-history', ['q' => $permit->permit_number, 'page' => 2]))->assertOk()
+            ->assertViewHas('gateEvents', fn (LengthAwarePaginator $events) => $events->total() === 22 && $events->count() === 2);
+    }
+
+    private function gateEvent(LoadingPermit $permit, array $attributes = []): SecurityGateEvent
+    {
+        return $permit->gateEvents()->create([
+            'permit_type' => 'loading',
+            'event' => 'check_out',
+            'item_quantity' => 1,
+            'token_hash' => hash('sha256', $permit->barcode_token),
+            'occurred_at' => now(),
+            ...$attributes,
+        ]);
     }
 
     public function test_only_security_can_download_non_revoked_official_letters(): void

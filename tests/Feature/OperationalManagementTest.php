@@ -131,11 +131,13 @@ class OperationalManagementTest extends TestCase
             'id_doc_path' => 'permits/id-docs/security-test.jpg',
             'id_doc_type' => 'ktp',
             'status' => 'approved',
+            'barcode_token' => str_repeat('A', 64),
+            'barcode_expires_at' => now()->endOfDay(),
         ]);
 
         $this->actingAs($security)->get(route('security.index'))
             ->assertOk()
-            ->assertSee('Semua surat tervalidasi')
+            ->assertSee('Bisa digunakan hari ini')
             ->assertSee('security-permit-table', false)
             ->assertSee('class="dt-row"', false)
             ->assertSee('class="dt-mobile-card security-permit-card"', false)

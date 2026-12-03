@@ -7,39 +7,40 @@
 <div class="page-wrap security-dashboard-page">
   <div class="page-header">
     <div>
-      <div class="page-breadcrumb"><span>Security</span><svg><use href="#i-chevron-right"/></svg><span>{{ $status === 'today' ? 'Hari ini' : 'Semua tervalidasi' }}</span></div>
-      <h1 class="page-title">{{ $status === 'today' ? 'Surat berlaku hari ini' : 'Semua surat tervalidasi' }}</h1>
-      <p class="page-subtitle">{{ $status === 'today' ? 'Pantau izin yang dapat digunakan hari ini.' : 'Akses surat resmi yang telah disetujui dan tidak dicabut.' }}</p>
+      <h1 class="page-title">Pemeriksaan izin di pos</h1>
+      <p class="page-subtitle">Pindai QR atau masukkan Kode Surat. Ikuti hasil verifikasi di scanner. Untuk Loading / Unloading, catat barang masuk atau keluar sesuai kejadian di pos.</p>
     </div>
     <a href="{{ route('scanner.index') }}" class="btn-primary"><svg><use href="#i-scan"/></svg>Buka scanner</a>
   </div>
 
-  <section class="validator-metrics">
-    <a href="{{ route('security.index', ['status' => 'all']) }}" class="validator-metric validator-metric--all"><span class="validator-metric-icon"><svg><use href="#i-file"/></svg></span><span class="validator-metric-copy"><span>Semua tervalidasi</span><strong>{{ $validatedPermitCount }}</strong></span></a>
-    <a href="{{ route('security.index', ['status' => 'today']) }}" class="validator-metric validator-metric--approved"><span class="validator-metric-icon"><svg><use href="#i-clock"/></svg></span><span class="validator-metric-copy"><span>Berlaku hari ini</span><strong>{{ $todayPermitCount }}</strong></span></a>
-    <div class="validator-metric"><span class="validator-metric-icon"><svg><use href="#i-arrow-right"/></svg></span><span class="validator-metric-copy"><span>Check-in hari ini</span><strong>{{ $checkedInCount }}</strong></span></div>
-    <div class="validator-metric"><span class="validator-metric-icon"><svg><use href="#i-check"/></svg></span><span class="validator-metric-copy"><span>Check-out hari ini</span><strong>{{ $checkedOutCount }}</strong></span></div>
-  </section>
-
-  <div class="dt-card security-permit-table">
+  <section class="dt-card security-permit-table" aria-labelledby="securityPermitsHeading">
     <div class="security-permit-heading">
-      <div><h2>{{ $status === 'today' ? 'Surat Berlaku Hari Ini' : 'Arsip Surat Tervalidasi' }}</h2><span>{{ $permits->total() }} surat ditemukan</span></div>
+      <div><h2 id="securityPermitsHeading">Daftar surat izin</h2><p>{{ $permits->total() }} surat ditemukan</p></div>
       <form method="GET" action="{{ route('security.index') }}" class="security-permit-filters">
-        <input type="hidden" name="status" value="{{ $status }}">
-        <label for="securityPermitSearch">Cari surat</label>
-        <div>
-          <input id="securityPermitSearch" type="search" name="q" value="{{ $query }}" maxlength="100" placeholder="Nomor surat, tenant, atau pekerjaan">
-          <select name="per_page" aria-label="Jumlah surat per halaman">
-            @foreach([10, 20, 50] as $option)<option value="{{ $option }}" @selected($perPage === $option)>{{ $option }} data</option>@endforeach
-          </select>
-          <button type="submit" class="btn-dt-action btn-dt-action--primary">Cari</button>
-          @if($query !== '')<a href="{{ route('security.index', ['status' => $status, 'per_page' => $perPage]) }}" class="btn-dt-action btn-dt-action--view">Reset</a>@endif
+        <div class="security-filter-fields">
+          <label><span>Cari surat</span><input type="search" name="q" value="{{ $query }}" maxlength="100" placeholder="Nomor surat, tenant, atau kontraktor"></label>
+          <label><span>Jenis izin</span><select name="type">
+            <option value="all">Semua jenis</option>
+            @foreach($permitTypes as $value => $label)<option value="{{ $value }}" @selected($type === $value)>{{ $label }}</option>@endforeach
+          </select></label>
+          <label><span>Status penggunaan</span><select name="status">
+            @foreach($usageLabels as $value => $label)<option value="{{ $value }}" @selected($status === $value)>{{ $label }}</option>@endforeach
+          </select></label>
+          <label><span>Per halaman</span><select name="per_page">
+            @foreach([10, 20, 50] as $option)<option value="{{ $option }}" @selected($perPage === $option)>{{ $option }} surat</option>@endforeach
+          </select></label>
+        </div>
+        <div class="security-filter-actions">
+          <button type="submit" class="btn-dt-action btn-dt-action--primary">Terapkan filter</button>
+          @if($query !== '' || $type !== 'all' || $status !== 'today' || $perPage !== 20)
+            <a href="{{ route('security.index') }}" class="btn-dt-action btn-dt-action--view">Atur ulang</a>
+          @endif
         </div>
       </form>
     </div>
 
     @if($permits->isEmpty())
-      <x-data-table-empty icon="search" title="Surat tidak ditemukan" message="Ubah kata kunci atau pilih daftar surat lainnya." />
+      <x-data-table-empty icon="search" title="Surat tidak ditemukan" message="Periksa kata kunci atau ubah jenis izin dan status penggunaan." />
     @else
       <div class="dt-table-responsive">
         <table class="dt-table">
@@ -48,8 +49,7 @@
             @foreach($permits as $permit)
               @php
                 $typeLabel = match($permit->permit_type) { 'loading' => 'Loading / Unloading', 'event' => 'Surat Izin Event', default => 'Surat Izin Kerja' };
-                $downloadUrl = $permit->permit_type === 'loading' ? route('security.permits.loading.letter', $permit->id) : route('security.permits.work.letter', $permit->id);
-                $statusClass = in_array($permit->status_label, ['Aktif', 'Selesai', 'Pekerjaan Selesai', 'Deposit Dikembalikan'], true) ? 'dt-status-approved' : ($permit->status_label === 'Kedaluwarsa' ? 'dt-status-rejected' : 'dt-status-pending');
+                $statusClass = match($permit->usage_status) { 'today' => 'dt-status-approved', 'expired' => 'dt-status-rejected', 'upcoming' => 'dt-status-pending', default => 'security-usage-neutral' };
                 $summaryMeta = collect([$permit->work_location, $permit->work_details])->filter()->implode(' · ');
               @endphp
               <tr class="dt-row">
@@ -62,10 +62,7 @@
                 </td>
                 <td><span class="dt-period">{{ \Carbon\Carbon::parse($permit->start_date)->format('d M') }} s.d. {{ \Carbon\Carbon::parse($permit->end_date)->format('d M Y') }}</span></td>
                 <td><span class="dt-badge-status {{ $statusClass }}"><span class="dt-dot"></span>{{ $permit->status_label }}</span></td>
-                <td><div class="security-permit-actions">
-                  @if($permit->can_verify && $permit->scan_token)<a href="{{ route('scanner.index', ['token' => $permit->scan_token]) }}" class="btn-dt-action btn-dt-action--primary">Verifikasi</a>@endif
-                  <a href="{{ $downloadUrl }}" class="btn-dt-action btn-dt-action--view">Unduh surat</a>
-                </div></td>
+                <td><div class="security-permit-actions">@include('security.partials.permit-actions')</div></td>
               </tr>
             @endforeach
           </tbody>
@@ -76,7 +73,6 @@
         @foreach($permits as $permit)
           @php
             $typeLabel = match($permit->permit_type) { 'loading' => 'Loading / Unloading', 'event' => 'Surat Izin Event', default => 'Surat Izin Kerja' };
-            $downloadUrl = $permit->permit_type === 'loading' ? route('security.permits.loading.letter', $permit->id) : route('security.permits.work.letter', $permit->id);
           @endphp
           <article class="dt-mobile-card security-permit-card">
             <div class="dt-mobile-card-header"><div class="dt-mobile-card-main"><div class="dt-mobile-card-title-row"><span class="dt-mobile-card-title">{{ $permit->entity_name }}</span><span class="dt-badge-role role-{{ $permit->permit_type === 'loading' ? 'loading' : 'work' }}">{{ $typeLabel }}</span></div><div class="dt-mobile-card-meta"><span class="dt-mono-ref">{{ $permit->permit_number }}</span><span>{{ $permit->status_label }}</span></div></div></div>
@@ -87,33 +83,25 @@
               <div class="dt-mobile-detail-row"><dt>Periode</dt><dd>{{ \Carbon\Carbon::parse($permit->start_date)->format('d M') }} s.d. {{ \Carbon\Carbon::parse($permit->end_date)->format('d M Y') }}</dd></div>
             </dl>
             <div class="dt-mobile-card-footer security-permit-actions">
-              @if($permit->can_verify && $permit->scan_token)<a href="{{ route('scanner.index', ['token' => $permit->scan_token]) }}" class="btn-dt-action btn-dt-action--primary">Verifikasi surat</a>@endif
-              <a href="{{ $downloadUrl }}" class="btn-dt-action btn-dt-action--view">Unduh surat</a>
+              @include('security.partials.permit-actions')
             </div>
           </article>
         @endforeach
       </div>
 
-      <div class="security-permit-pagination">
-        <span>Menampilkan {{ $permits->firstItem() }}–{{ $permits->lastItem() }} dari {{ $permits->total() }} surat</span>
-        <nav class="dt-pagination-nav" aria-label="Navigasi halaman surat">
-          @if($permits->onFirstPage())<span class="dt-page-btn disabled" aria-disabled="true">Sebelumnya</span>@else<a href="{{ $permits->previousPageUrl() }}" class="dt-page-btn" rel="prev">Sebelumnya</a>@endif
-          <span class="dt-page-btn active" aria-current="page">{{ $permits->currentPage() }} / {{ $permits->lastPage() }}</span>
-          @if($permits->hasMorePages())<a href="{{ $permits->nextPageUrl() }}" class="dt-page-btn" rel="next">Berikutnya</a>@else<span class="dt-page-btn disabled" aria-disabled="true">Berikutnya</span>@endif
-        </nav>
-      </div>
+      @include('security.partials.pagination', ['paginator' => $permits, 'itemLabel' => 'surat'])
     @endif
-  </div>
+  </section>
 
-  <section class="security-gate-panel">
-    <div class="security-gate-header"><h2>Aktivitas gerbang terbaru</h2><p>Riwayat bukti masuk dan keluar dari scanner.</p></div>
-    <div class="security-gate-list">
-      @forelse($gateEvents as $event)
-        <article><span class="security-gate-status security-gate-status--{{ $event->event === 'check_in' ? 'in' : 'out' }}">{{ $event->event_label }}</span><strong>{{ $event->display_reference ?: 'Surat tidak tersedia' }}</strong><time>{{ $event->occurred_at->format('d M Y, H:i') }} WITA</time></article>
-      @empty
-        <div class="security-gate-empty"><strong>Belum ada aktivitas</strong><span>Bukti masuk dan keluar akan tercatat di sini.</span></div>
-      @endforelse
+  <section class="security-gate-panel" aria-labelledby="recentGateHistoryHeading">
+    <div class="security-gate-header">
+      <div>
+        <h2 id="recentGateHistoryHeading">Riwayat Pencatatan di Pos</h2>
+        <p>Hari ini: {{ $checkedInCount }} catatan masuk dan {{ $checkedOutCount }} catatan keluar.</p>
+      </div>
+      <a href="{{ route('security.gate-history') }}" class="btn-dt-action btn-dt-action--view">Lihat riwayat</a>
     </div>
+    @include('security.partials.gate-events')
   </section>
 </div>
 @endsection
