@@ -174,7 +174,7 @@
   <x-applicant-support />
 @endif
 
-<nav class="mobile-nav" id="mobileNav" aria-label="Navigasi utama">
+<nav class="mobile-nav portal-mobile-nav" id="mobileNav" aria-label="Navigasi utama">
   <a href="{{ route('portal.dashboard') }}"
      class="mobile-nav-item {{ request()->routeIs('portal.dashboard') ? 'active' : '' }}">
     <svg><use href="#i-grid"/></svg>

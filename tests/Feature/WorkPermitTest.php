@@ -19,6 +19,7 @@ use App\Services\PermitPdfService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -1098,7 +1099,7 @@ class WorkPermitTest extends TestCase
             ->assertSee('MASA BERLAKU BERAKHIR')
             ->assertSee('Lapor Pekerjaan Selesai')->assertSee($uploadUrl, false);
         $this->post($uploadUrl, [
-            'attachments' => [UploadedFile::fake()->image('hasil.jpg', 800, 500), UploadedFile::fake()->create('berita-acara.pdf', 100, 'application/pdf')],
+            'attachments' => [UploadedFile::fake()->image('hasil.jpg', 800, 500)->size(3072), UploadedFile::fake()->image('hasil-kedua.png')],
         ])->assertRedirect()->assertSessionHasNoErrors();
         $report = $permit->completionReports()->sole();
         Storage::disk('local')->assertExists($report->attachments);
@@ -1205,7 +1206,7 @@ class WorkPermitTest extends TestCase
         $this->post($uploadUrl, ['attachments' => array_map(fn ($i) => UploadedFile::fake()->image("image-{$i}.jpg"), range(1, 6))])
             ->assertSessionHasErrors('attachments');
         $this->post($uploadUrl, ['attachments' => [UploadedFile::fake()->image('oversized.jpg')->size(5121)]])
-            ->assertSessionHasErrors('attachments.0');
+            ->assertSessionHasErrors(['attachments.0' => 'Lampiran ke-1 melebihi batas 5 MB.']);
         $this->post($uploadUrl, ['attachments' => [UploadedFile::fake()->create('notes.txt', 1, 'text/plain')]])
             ->assertSessionHasErrors('attachments.0');
         $this->assertSame(0, $permit->completionReports()->count());
@@ -1215,8 +1216,45 @@ class WorkPermitTest extends TestCase
         $response = $this->get($signedStatus)->assertOk();
         preg_match('/action="([^"]*\/completion-report\?[^"]+)"/', $response->getContent(), $match);
         $this->assertNotEmpty($match, 'Halaman status bertanda tangan harus menyediakan formulir unggah bertanda tangan.');
-        $this->post(html_entity_decode($match[1]), $makeEvidence())->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertSame(1, $permit->completionReports()->count());
+        $this->post(html_entity_decode($match[1]), [
+            'attachments' => array_map(fn ($i) => UploadedFile::fake()->image("bukti-{$i}.jpg"), range(1, 5)),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertCount(5, $permit->completionReports()->sole()->attachments);
+    }
+
+    public function test_php_upload_errors_are_localized_and_leave_no_partial_report(): void
+    {
+        Storage::fake('local');
+        Log::spy();
+        $permit = WorkPermit::create(array_merge($this->modelData(), [
+            'status' => 'approved',
+            'start_date' => today(),
+            'end_date' => today()->addDay(),
+            'deposit_required' => true,
+            'payment_verified_at' => now(),
+        ]));
+
+        $statusUrl = route('work-permits.status', $permit->applicant_token);
+        $response = $this->from($statusUrl)->post(route('work-permits.completion-report.store', $permit->applicant_token), [
+            'attachments' => [
+                UploadedFile::fake()->image('bukti-pertama.jpg'),
+                new UploadedFile('', 'bukti-kedua.jpg', 'image/jpeg', UPLOAD_ERR_INI_SIZE, true),
+                new UploadedFile('', 'bukti-ketiga.jpg', 'image/jpeg', UPLOAD_ERR_PARTIAL, true),
+            ],
+        ])->assertRedirect($statusUrl)->assertSessionHasErrors([
+            'attachments.1' => 'Lampiran ke-2 melebihi batas unggahan server. Pilih file yang lebih kecil.',
+            'attachments.2' => 'Lampiran ke-3 gagal diunggah. Pilih ulang file dan coba lagi.',
+        ]);
+
+        $requestId = $response->headers->get('X-Request-ID');
+        $this->assertNotEmpty($requestId);
+        Log::shouldHaveReceived('warning')->with('Unggahan bukti penyelesaian izin kerja gagal di PHP.', [
+            'request_id' => $requestId,
+            'attachment_position' => 2,
+            'upload_error' => UPLOAD_ERR_INI_SIZE,
+        ])->once();
+        $this->assertSame(0, $permit->completionReports()->count());
+        $this->assertSame([], Storage::disk('local')->allFiles('permits/work/completion-reports'));
     }
 
     public function test_random_applicant_link_and_private_financial_documents_are_protected(): void

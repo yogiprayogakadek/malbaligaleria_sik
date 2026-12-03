@@ -11,7 +11,9 @@ use App\Support\ApplicantStatusUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\View\View;
@@ -48,16 +50,37 @@ class WorkPermitApplicantController extends Controller
         abort_unless($permit->acceptsCompletionReport(), 409, 'Laporan pekerjaan belum dapat dikirim.');
         abort_if($permit->completionReports()->where('status', 'pending')->exists(), 409, 'Laporan pekerjaan sedang diperiksa.');
 
+        $messages = [
+            'attachments.required' => 'Unggah minimal satu bukti pekerjaan.',
+            'attachments.max' => 'Unggah maksimal lima lampiran.',
+            'attachments.*.mimes' => 'Lampiran ke-:position harus berupa JPG, PNG, atau PDF.',
+            'attachments.*.max' => 'Lampiran ke-:position melebihi batas 5 MB.',
+        ];
+
+        foreach ((array) $request->file('attachments', []) as $index => $file) {
+            if (! is_int($index) || ! $file instanceof UploadedFile || $file->getError() === UPLOAD_ERR_OK) {
+                continue;
+            }
+
+            $position = $index + 1;
+            $error = $file->getError();
+            Log::warning('Unggahan bukti penyelesaian izin kerja gagal di PHP.', [
+                'request_id' => $request->attributes->get('request_id'),
+                'attachment_position' => $position,
+                'upload_error' => $error,
+            ]);
+
+            if (in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+                $messages["attachments.{$index}.uploaded"] = "Lampiran ke-{$position} melebihi batas unggahan server. Pilih file yang lebih kecil.";
+            }
+        }
+        $messages['attachments.*.uploaded'] = 'Lampiran ke-:position gagal diunggah. Pilih ulang file dan coba lagi.';
+
         $data = $request->validate([
             'attachments' => ['required', 'array', 'list', 'min:1', 'max:5'],
             'attachments.*' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'completion_notes' => ['nullable', 'string', 'max:1000'],
-        ], [
-            'attachments.required' => 'Unggah minimal satu bukti pekerjaan.',
-            'attachments.max' => 'Unggah maksimal lima lampiran.',
-            'attachments.*.mimes' => 'Lampiran harus berupa JPG, PNG, atau PDF.',
-            'attachments.*.max' => 'Ukuran tiap lampiran maksimal 5 MB.',
-        ]);
+        ], $messages);
 
         $paths = [];
         try {

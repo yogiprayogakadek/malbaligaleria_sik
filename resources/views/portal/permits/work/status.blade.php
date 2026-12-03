@@ -117,10 +117,12 @@
           @csrf
           <div class="pf">
             <label for="completion_attachments">Bukti Penyelesaian Pekerjaan</label>
-            <input id="completion_attachments" name="attachments[]" type="file" accept="image/jpeg,image/png,application/pdf" multiple required aria-describedby="completion-attachments-help">
+            <input id="completion_attachments" name="attachments[]" type="file" accept="image/jpeg,image/png,application/pdf" multiple required aria-describedby="completion-attachments-help completion-attachments-feedback{{ $errors->has('attachments') || $errors->has('attachments.*') ? ' completion-attachments-error' : '' }}" @if($errors->has('attachments') || $errors->has('attachments.*')) aria-invalid="true" @endif>
             <span id="completion-attachments-help" class="pf-hint">Pilih 1 sampai 5 file JPG, PNG, atau PDF. Maksimal 5 MB per file.</span>
-            @error('attachments')<span class="pf-error">{{ $message }}</span>@enderror
-            @error('attachments.*')<span class="pf-error">{{ $message }}</span>@enderror
+            @if($attachmentError = $errors->first('attachments') ?: $errors->first('attachments.*'))
+              <span id="completion-attachments-error" class="pf-error">{{ $attachmentError }}</span>
+            @endif
+            <span id="completion-attachments-feedback" class="pf-error" aria-live="polite"></span>
           </div>
           <div class="pf">
             <label for="completion_notes">Catatan Pekerjaan (Opsional)</label>
@@ -248,6 +250,30 @@
     }
     const prepared = input.files?.[0];
     status.textContent = prepared ? `${prepared.name} siap diunggah.` : '';
+  });
+})();
+
+(() => {
+  const input = document.getElementById('completion_attachments');
+  const feedback = document.getElementById('completion-attachments-feedback');
+
+  input?.form.addEventListener('change', event => {
+    if (event.target !== input) return;
+
+    const files = [...input.files];
+    const oversized = files.findIndex(file => file.size > 5 * 1024 * 1024);
+    let message = '';
+    if (files.length > 5) {
+      message = 'Pilih maksimal lima lampiran.';
+    } else if (oversized !== -1) {
+      message = `Lampiran ke-${oversized + 1} melebihi batas 5 MB. Pilih file yang lebih kecil.`;
+    }
+    input.setCustomValidity(message);
+    if (message) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+    const serverError = document.getElementById('completion-attachments-error');
+    if (serverError) serverError.textContent = '';
+    feedback.textContent = message;
   });
 })();
 </script>

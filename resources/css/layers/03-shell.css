@@ -506,6 +506,27 @@
     font-size: 0.6875rem;
     font-weight: 700;
   }
+
+  .portal-mobile-nav {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: stretch;
+    height: auto;
+  }
+
+  .portal-mobile-nav .mobile-nav-item,
+  .portal-mobile-nav .mobile-nav-fab {
+    width: auto;
+    height: auto;
+    margin: 0;
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  .portal-mobile-nav .mobile-nav-fab {
+    transform: none;
+    box-shadow: none;
+  }
 }
 
 /* Admin Mobile Drawer Sheet */
