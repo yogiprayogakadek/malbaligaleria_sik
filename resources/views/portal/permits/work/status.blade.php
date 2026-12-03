@@ -5,6 +5,11 @@
 
 @php
   $isIssued = !$permit->revoked_at && in_array($permit->status, ['approved', 'completed', 'refund_processing', 'refunded'], true);
+  $inactivePassLabel = match (true) {
+    $permit->status !== 'approved' => 'PEKERJAAN SELESAI',
+    now()->isAfter($permit->end_date->copy()->endOfDay()) => 'MASA BERLAKU BERAKHIR',
+    default => null,
+  };
   $actionLabels = [
     'submitted' => 'Permohonan diajukan oleh pemohon',
     'resubmitted' => 'Perbaikan data dikirim oleh pemohon',
@@ -23,6 +28,11 @@
     'mep_final_decision' => 'Engineering memberikan keputusan akhir',
     'payment_revision_requested' => 'Finance meminta upload ulang bukti pembayaran',
     'work_completed' => 'Pekerjaan dinyatakan selesai',
+    'completion_report_uploaded' => 'Pemohon mengirim bukti penyelesaian pekerjaan',
+    'completion_report_approved' => 'Engineering menyetujui penyelesaian pekerjaan',
+    'completion_report_revision' => 'Engineering meminta bukti pekerjaan ulang',
+    'refund_started' => 'Pengembalian deposit diteruskan ke Finance',
+    'refund_completed' => 'Finance mencatat pengembalian deposit',
     'refund_requested' => 'Permintaan pengembalian deposit diajukan',
     'refunded' => 'Security deposit dikembalikan',
     'revoked' => 'Surat izin dicabut',
@@ -91,6 +101,42 @@
     <div class="permit-alert permit-alert--info" style="margin-bottom: 18px;" role="status"><svg><use href="#i-info"/></svg><span>Hubungi pengelola Mal Bali Galeria untuk pengembalian deposit secara manual.</span></div>
   @endif
 
+  @if($permit->status === 'approved' && $permit->deposit_required && $permit->payment_verified_at && !$permit->revoked_at)
+    @php $report = $permit->latestCompletionReport; @endphp
+    <section class="detail-card" aria-labelledby="completion-report-heading">
+      <h2 class="detail-card-title" id="completion-report-heading">Lapor Pekerjaan Selesai</h2>
+      @if($report?->status === 'pending')
+        <p role="status">Engineering sedang memeriksa bukti pekerjaan Anda.</p>
+      @elseif($permit->acceptsCompletionReport())
+        @if($report?->status === 'revision')
+          <p role="status">Engineering meminta bukti baru. {{ $report->review_notes }}</p>
+        @else
+          <p>Setelah pekerjaan selesai, kirim foto hasil pekerjaan atau berita acara. Engineering akan memeriksanya sebelum Finance memproses pengembalian deposit.</p>
+        @endif
+        <form action="{{ $completionReportUrl }}" method="POST" enctype="multipart/form-data" class="tr-decision-form">
+          @csrf
+          <div class="pf">
+            <label for="completion_attachments">Bukti Penyelesaian Pekerjaan</label>
+            <input id="completion_attachments" name="attachments[]" type="file" accept="image/jpeg,image/png,application/pdf" multiple required aria-describedby="completion-attachments-help">
+            <span id="completion-attachments-help" class="pf-hint">Pilih 1 sampai 5 file JPG, PNG, atau PDF. Maksimal 5 MB per file.</span>
+            @error('attachments')<span class="pf-error">{{ $message }}</span>@enderror
+            @error('attachments.*')<span class="pf-error">{{ $message }}</span>@enderror
+          </div>
+          <div class="pf">
+            <label for="completion_notes">Catatan Pekerjaan (Opsional)</label>
+            <textarea id="completion_notes" name="completion_notes" rows="3" maxlength="1000">{{ old('completion_notes') }}</textarea>
+            @error('completion_notes')<span class="pf-error">{{ $message }}</span>@enderror
+          </div>
+          <button type="submit" class="btn-primary">{{ $report?->status === 'revision' ? 'Kirim Bukti Ulang' : 'Kirim Bukti Pekerjaan' }}</button>
+        </form>
+      @else
+        <p>Form bukti pekerjaan tersedia mulai {{ $permit->start_date->format('d M Y') }}.</p>
+      @endif
+    </section>
+  @elseif($permit->status === 'refund_processing')
+    <div class="permit-alert permit-alert--info" role="status"><svg aria-hidden="true"><use href="#i-clock"/></svg><span>Finance sedang menangani pengembalian deposit. Bukti transfer akan tersedia di halaman ini setelah pengembalian tercatat.</span></div>
+  @endif
+
   <x-active-permit-revisions :permit="$permit" :action-url="route('work-permits.revision.edit', $permit->applicant_token)" />
   @if($permit->revisions->whereNull('resolved_at')->contains('field_key', 'other_mep_coordination'))
     <div class="permit-alert permit-alert--warning" style="margin-bottom: 18px;"><svg><use href="#i-info"/></svg><span>Permohonan menunggu koordinasi dengan Office Management. Silakan hubungi Office Management untuk berkoordinasi dengan MEP (Crismadita) melalui WhatsApp 0878 6081 0438.</span></div>
@@ -138,7 +184,7 @@
       @if($permit->status === 'refunded' && $permit->refund_proof_path)
         <section class="detail-card">
           <h2 class="detail-card-title">Pengembalian Deposit</h2>
-          <p class="page-subtitle" style="margin-bottom: 14px;">Management telah mencatat pengembalian security deposit.</p>
+          <p class="page-subtitle" style="margin-bottom: 14px;">Pengembalian security deposit telah tercatat.</p>
           <a href="{{ \Illuminate\Support\Facades\URL::temporarySignedRoute('work-permits.refund-proof.preview', now()->addMinutes(10), ['token' => $permit->applicant_token]) }}" class="btn-secondary"><svg><use href="#i-file"/></svg>Lihat Bukti Pengembalian</a>
         </section>
       @endif
@@ -169,6 +215,7 @@
           :qr-token="$permit->official_scan_token ?: $permit->public_token"
           :preview-url="$letterPreviewUrl ?? route('work-permits.letter.preview', $permit->applicant_token)"
           :download-url="route('work-permits.letter', $permit->applicant_token)"
+          :inactive-label="$inactivePassLabel"
           :schedule-text="$permit->work_schedule_label" />
       @else
         <aside class="detail-card" aria-label="Status penerbitan surat">

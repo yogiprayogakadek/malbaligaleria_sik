@@ -1061,19 +1061,22 @@ class WorkPermitTest extends TestCase
         ]);
     }
 
-    public function test_mep_can_complete_work_and_record_deposit_refund(): void
+    public function test_applicant_reports_completed_work_for_mep_review_and_finance_refund(): void
     {
         Event::fake([WorkPermitWorkflowUpdated::class]);
         Notification::fake();
         Storage::fake('local');
 
         $mep = $this->staff('validator', 'MEP');
+        $finance = $this->staff('validator', 'FIN');
         $permit = WorkPermit::create(array_merge($this->modelData(), [
             'status' => 'mep_final_review',
             'security_deposit' => true,
             'deposit_required' => true,
             'deposit_amount' => 5000000,
             'payment_verified_at' => now(),
+            'start_date' => today()->subDays(5),
+            'end_date' => today()->subDay(),
         ]));
 
         $this->actingAs($mep)->post(route('mep.work-permits.decision', $permit->public_token), [
@@ -1082,26 +1085,138 @@ class WorkPermitTest extends TestCase
         ])->assertRedirect();
         $this->assertSame('approved', $permit->fresh()->status);
 
-        $this->actingAs($mep)->post(route('mep.work-permits.complete', $permit->public_token))->assertRedirect();
-        $this->assertSame('completed', $permit->fresh()->status);
+        $refundUrl = route('finance.work-permits.refund.finish', $permit->public_token);
+        $makeRefund = fn (int $amount = 5000000): array => [
+            'refund_amount' => $amount,
+            'refund_proof' => UploadedFile::fake()->create('refund.pdf', 300, 'application/pdf'),
+        ];
+        $this->actingAs($finance)->post($refundUrl, $makeRefund())->assertConflict();
+        auth()->logout();
+        $statusUrl = route('work-permits.status', $permit->applicant_token);
+        $uploadUrl = route('work-permits.completion-report.store', $permit->applicant_token);
+        $this->get($statusUrl)->assertOk()
+            ->assertSee('MASA BERLAKU BERAKHIR')
+            ->assertSee('Lapor Pekerjaan Selesai')->assertSee($uploadUrl, false);
+        $this->post($uploadUrl, [
+            'attachments' => [UploadedFile::fake()->image('hasil.jpg', 800, 500), UploadedFile::fake()->create('berita-acara.pdf', 100, 'application/pdf')],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $report = $permit->completionReports()->sole();
+        Storage::disk('local')->assertExists($report->attachments);
+        $this->assertCount(2, $report->attachments);
+        $this->get($statusUrl)->assertOk()->assertSee('Engineering sedang memeriksa')->assertDontSee($uploadUrl, false);
+        $this->post($uploadUrl, [
+            'attachments' => [UploadedFile::fake()->image('duplikat.jpg')],
+        ])->assertConflict();
+        $this->assertSame(1, $permit->completionReports()->count());
+        $this->assertCount(2, Storage::disk('local')->allFiles('permits/work/completion-reports'));
 
-        $this->actingAs($mep)->post(route('mep.work-permits.refund.start', $permit->public_token))->assertRedirect();
+        $this->assertDatabaseHas('permit_notifications', [
+            'user_id' => $mep->id, 'work_permit_id' => $permit->id, 'workspace_division' => 'MEP', 'title' => 'Bukti Pekerjaan Perlu Diperiksa',
+        ]);
+        $attachmentUrl = route('mep.work-permits.completion-attachment', [$permit->public_token, $report->id, 0]);
+        $this->actingAs($finance)->get($attachmentUrl)->assertForbidden();
+        $this->actingAs($mep)->get(route('mep.index'))->assertOk()->assertSee('Bukti Pekerjaan Perlu Diperiksa');
+        $this->get($attachmentUrl)->assertOk()->assertHeader('X-Document-Watermark', 'applied');
+        $this->get(route('mep.work-permits.completion-attachment', [$permit->public_token, $report->id, 9]))->assertNotFound();
+        $this->get(route('staff.work-permits.show', $permit->public_token))->assertOk()->assertSee('Setujui dan Teruskan ke Finance');
+        $reviewUrl = route('mep.work-permits.complete', $permit->public_token);
+        $this->post($reviewUrl, ['report_id' => $report->id, 'decision' => 'revision'])->assertSessionHasErrors('completion_review_notes');
+        $this->post($reviewUrl, [
+            'report_id' => $report->id,
+            'decision' => 'revision',
+            'completion_review_notes' => 'Lampirkan foto hasil pekerjaan yang lebih jelas.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('revision', $report->fresh()->status);
+        $this->assertSame('approved', $permit->fresh()->status);
+        auth()->logout();
+        $this->get($statusUrl)->assertOk()->assertSee('Lampirkan foto hasil pekerjaan yang lebih jelas.')->assertSee('Kirim Bukti Ulang');
+        $this->post($uploadUrl, ['attachments' => [UploadedFile::fake()->image('hasil-baru.jpg')]])->assertRedirect();
+        $latest = $permit->completionReports()->latest('id')->firstOrFail();
+        $this->actingAs($mep)->post($reviewUrl, ['report_id' => $report->id, 'decision' => 'approved'])->assertConflict();
+        $this->post($reviewUrl, ['report_id' => $latest->id, 'decision' => 'approved'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('refund_processing', $permit->fresh()->status);
-
-        $this->actingAs($mep)->post(route('mep.work-permits.refund.finish', $permit->public_token), [
+        $this->assertSame('approved', $latest->fresh()->status);
+        $this->assertSame(2, $permit->completionReports()->count());
+        $this->post($refundUrl, $makeRefund())->assertForbidden();
+        $this->assertDatabaseHas('permit_notifications', [
+            'user_id' => $finance->id, 'work_permit_id' => $permit->id, 'workspace_division' => 'FIN', 'title' => 'Pengembalian Deposit Perlu Diproses',
+        ]);
+        $this->actingAs($finance)->get(route('finance.index'))->assertOk()->assertSee($permit->permit_number);
+        $this->get(route('staff.work-permits.show', ['token' => $permit->public_token, 'workspace' => 'FIN']))
+            ->assertOk()->assertSee('Catat Deposit Dikembalikan');
+        $this->post($refundUrl, $makeRefund(5000001))->assertUnprocessable();
+        $this->post($refundUrl, [
             'refund_amount' => 5000000,
             'refund_proof' => UploadedFile::fake()->create('refund.pdf', 300, 'application/pdf'),
             'refund_notes' => 'Dikembalikan penuh.',
-        ])->assertRedirect();
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($refundUrl, $makeRefund())->assertConflict();
 
         $permit->refresh();
         $this->assertSame('refunded', $permit->status);
         $this->assertSame('5000000.00', $permit->refund_amount);
+        $this->assertSame($finance->id, $permit->refund_processed_by);
         Storage::disk('local')->assertExists($permit->refund_proof_path);
         $this->assertDatabaseHas('work_permit_status_logs', [
             'work_permit_id' => $permit->id,
             'action' => 'refund_completed',
         ]);
+        auth()->logout();
+        $this->get($statusUrl)->assertOk()->assertSee('Lihat Bukti Pengembalian')->assertSee('Rp 5.000.000');
+        $this->get(URL::temporarySignedRoute('work-permits.refund-proof', now()->addMinutes(10), ['token' => $permit->applicant_token]))
+            ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_completion_evidence_requires_an_eligible_permit_and_valid_attachments(): void
+    {
+        Storage::fake('local');
+        $tenant = $this->staff('tenant');
+        $other = $this->staff('tenant');
+        $mep = $this->staff('validator', 'MEP');
+        $permit = WorkPermit::create(array_merge($this->modelData(), [
+            'status' => 'approved', 'user_id' => $tenant->id,
+            'start_date' => today()->subDays(2), 'end_date' => today()->subDay(),
+        ]));
+        $uploadUrl = route('work-permits.completion-report.store', $permit->applicant_token);
+        $statusUrl = route('work-permits.status', $permit->applicant_token);
+        $makeEvidence = fn () => ['attachments' => [UploadedFile::fake()->image('bukti.jpg')]];
+
+        $this->actingAs($tenant)->get($statusUrl)->assertOk()
+            ->assertSee('MASA BERLAKU BERAKHIR')
+            ->assertDontSee('QR Code Verifikasi Pos Security')
+            ->assertDontSee('Lapor Pekerjaan Selesai');
+        $this->post($uploadUrl, $makeEvidence())->assertConflict();
+        $this->actingAs($mep)->get(route('staff.work-permits.show', $permit->public_token))->assertOk()
+            ->assertDontSee('Tandai Pekerjaan Selesai');
+        $this->post(route('mep.work-permits.complete', $permit->public_token), [
+            'report_id' => 1, 'decision' => 'approved',
+        ])->assertConflict();
+
+        $permit->update([
+            'deposit_required' => true, 'payment_verified_at' => now(),
+            'start_date' => today()->addDay(), 'end_date' => today()->addDays(2),
+        ]);
+        $this->actingAs($tenant)->post($uploadUrl, $makeEvidence())->assertConflict();
+        $permit->update(['start_date' => today(), 'payment_verified_at' => null]);
+        $this->post($uploadUrl, $makeEvidence())->assertConflict();
+        $permit->update(['payment_verified_at' => now()]);
+        $this->actingAs($other)->post($uploadUrl, $makeEvidence())->assertForbidden();
+        $this->actingAs($tenant)->post($uploadUrl, [])->assertSessionHasErrors('attachments');
+        $this->post($uploadUrl, ['attachments' => array_map(fn ($i) => UploadedFile::fake()->image("image-{$i}.jpg"), range(1, 6))])
+            ->assertSessionHasErrors('attachments');
+        $this->post($uploadUrl, ['attachments' => [UploadedFile::fake()->image('oversized.jpg')->size(5121)]])
+            ->assertSessionHasErrors('attachments.0');
+        $this->post($uploadUrl, ['attachments' => [UploadedFile::fake()->create('notes.txt', 1, 'text/plain')]])
+            ->assertSessionHasErrors('attachments.0');
+        $this->assertSame(0, $permit->completionReports()->count());
+
+        auth()->logout();
+        $signedStatus = URL::temporarySignedRoute('work-permits.status', now()->addMinutes(10), ['token' => $permit->applicant_token], false);
+        $response = $this->get($signedStatus)->assertOk();
+        preg_match('/action="([^"]*\/completion-report\?[^"]+)"/', $response->getContent(), $match);
+        $this->assertNotEmpty($match, 'Halaman status bertanda tangan harus menyediakan formulir unggah bertanda tangan.');
+        $this->post(html_entity_decode($match[1]), $makeEvidence())->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(1, $permit->completionReports()->count());
     }
 
     public function test_random_applicant_link_and_private_financial_documents_are_protected(): void

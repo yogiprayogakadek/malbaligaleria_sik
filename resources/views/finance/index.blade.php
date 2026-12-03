@@ -9,7 +9,7 @@
     <div>
       <div class="page-breadcrumb"><span>Finance</span><svg width="14" height="14"><use href="#i-chevron-right"/></svg><span>Security Deposit</span></div>
       <h1 class="page-title">Verifikasi security deposit</h1>
-      <p class="page-subtitle">Siapkan invoice deposit, lalu cocokkan bukti transfer dengan dana yang masuk.</p>
+      <p class="page-subtitle">Siapkan invoice, verifikasi pembayaran, dan catat pengembalian deposit.</p>
     </div>
   </div>
 
@@ -21,7 +21,7 @@
       <x-data-table-empty
         icon="check"
         title="Tidak ada tindakan Finance"
-        message="Permintaan invoice dan bukti pembayaran yang perlu diperiksa akan muncul di sini."
+        message="Invoice, bukti pembayaran, dan pengembalian yang perlu diproses akan muncul di sini."
       />
     @else
       <div class="dt-table-responsive">
@@ -45,7 +45,7 @@
                 @if($permit->deposit_invoice_due_date)<div class="dt-user-sub">Jatuh tempo {{ $permit->deposit_invoice_due_date->format('d M Y') }}</div>@endif
               </td>
               <td><span class="dt-badge-status dt-status-{{ $permit->status }}"><span class="dt-dot"></span>{{ $permit->status_label }}</span><x-sla-overdue :permit="$permit" /></td>
-              <td><a href="{{ route('staff.work-permits.show', ['token' => $permit->public_token, 'workspace' => 'FIN']) }}" class="btn-dt-action {{ in_array($permit->status, ['awaiting_invoice', 'payment_review'], true) ? 'btn-dt-action--primary' : 'btn-dt-action--view' }}">{{ $permit->status === 'awaiting_invoice' ? 'Unggah Invoice' : ($permit->status === 'payment_review' ? 'Verifikasi' : 'Lihat') }}</a></td>
+              <td><a href="{{ route('staff.work-permits.show', ['token' => $permit->public_token, 'workspace' => 'FIN']) }}" class="btn-dt-action {{ in_array($permit->status, ['awaiting_invoice', 'payment_review', 'refund_processing'], true) ? 'btn-dt-action--primary' : 'btn-dt-action--view' }}">{{ match ($permit->status) { 'awaiting_invoice' => 'Unggah Invoice', 'payment_review' => 'Verifikasi', 'refund_processing' => 'Catat Pengembalian', default => 'Lihat' } }}</a></td>
             </tr>
           @endforeach
           </tbody>

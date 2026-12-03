@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Str;
 use LogicException;
@@ -410,11 +411,42 @@ class WorkPermit extends Model
         return $this->morphMany(PermitRevision::class, 'revisable');
     }
 
+    public function completionReports(): HasMany
+    {
+        return $this->hasMany(WorkPermitCompletionReport::class);
+    }
+
+    public function latestCompletionReport(): HasOne
+    {
+        return $this->hasOne(WorkPermitCompletionReport::class)->latestOfMany();
+    }
+
+    public function acceptsCompletionReport(): bool
+    {
+        return $this->permit_kind === 'work'
+            && $this->assigned_division === 'MEP'
+            && $this->status === 'approved'
+            && ! $this->revoked_at
+            && $this->deposit_required
+            && $this->payment_verified_at !== null
+            && $this->start_date->toDateString() <= today('Asia/Makassar')->toDateString();
+    }
+
+    public function scopeNeedsFinanceAction(Builder $query): Builder
+    {
+        return $query->where('assigned_division', 'MEP')
+            ->where('deposit_required', true)
+            ->whereIn('status', ['awaiting_invoice', 'payment_review', 'refund_processing']);
+    }
+
     public function scopeNeedsMepAction(Builder $query): Builder
     {
         return $query->where('assigned_division', 'MEP')->where(function (Builder $statusQuery): void {
             $statusQuery
-                ->whereIn('status', ['mep_review', 'mep_final_review', 'refund_processing'])
+                ->whereIn('status', ['mep_review', 'mep_final_review'])
+                ->orWhere(fn ($reviews) => $reviews->where('status', 'approved')
+                    ->whereNull('revoked_at')
+                    ->whereHas('completionReports', fn ($reports) => $reports->where('status', 'pending')))
                 ->orWhere(function (Builder $completedQuery): void {
                     $completedQuery->where('status', 'completed')->where('deposit_required', true);
                 });
@@ -577,7 +609,7 @@ class WorkPermit extends Model
 
     public function slaDivision(): string
     {
-        if (in_array($this->status, ['awaiting_invoice', 'payment_review'], true)) {
+        if (in_array($this->status, ['awaiting_invoice', 'payment_review', 'refund_processing'], true)) {
             return 'FIN';
         }
 
@@ -621,10 +653,10 @@ class WorkPermit extends Model
         return match ($this->status) {
             'tr_review' => 'TR',
             'ep_review' => 'EP',
-            'mep_review', 'mep_final_review', 'refund_processing' => 'MEP',
+            'mep_review', 'mep_final_review' => 'MEP',
             'approved' => $this->assigned_division === 'MEP' ? 'MEP' : null,
             'completed' => $this->assigned_division === 'MEP' && $this->deposit_required ? 'MEP' : null,
-            'awaiting_invoice', 'awaiting_payment', 'payment_review' => 'FIN',
+            'awaiting_invoice', 'awaiting_payment', 'payment_review', 'refund_processing' => 'FIN',
             default => null,
         };
     }

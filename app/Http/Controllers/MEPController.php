@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Contracts\MalwareScanner;
 use App\Models\DepositInvoiceSetting;
 use App\Models\PermitNotification;
 use App\Models\WorkPermit;
@@ -10,9 +9,11 @@ use App\Services\DepositInvoiceService;
 use App\Services\PermitAssignmentService;
 use App\Services\PermitPdfService;
 use App\Services\PermitRevisionService;
+use App\Services\SensitiveDocumentResponse;
 use App\Services\WorkPermitWorkflowNotifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -28,7 +29,7 @@ class MEPController extends Controller
             ? $request->query('status')
             : 'action';
 
-        $query = WorkPermit::query()->where('assigned_division', 'MEP')->withCount('workers')->slaPriority();
+        $query = WorkPermit::query()->where('assigned_division', 'MEP')->with('latestCompletionReport')->withCount('workers')->slaPriority();
         if ($status === 'action') {
             $query->needsMepAction();
         } elseif ($status !== 'all') {
@@ -407,26 +408,61 @@ class MEPController extends Controller
         return back()->with('success', 'Keputusan akhir Engineering berhasil disimpan. Pembaruan status telah dikirim kepada pemohon.');
     }
 
-    public function complete(Request $request, string $token, WorkPermitWorkflowNotifier $notifier, PermitAssignmentService $assignments): RedirectResponse
+    public function completionAttachment(Request $request, string $token, int $report, int $index, SensitiveDocumentResponse $documents): Response
     {
-        $permit = DB::transaction(function () use ($request, $token, $assignments): WorkPermit {
+        $permit = WorkPermit::where('public_token', $token)->firstOrFail();
+        abort_unless($request->user()->canValidateDivision('MEP') && $permit->assigned_division === 'MEP', 403);
+        $path = $permit->completionReports()->findOrFail($report)->attachments[$index] ?? null;
+        abort_unless($path && Storage::disk('local')->exists($path), 404);
+
+        return $documents->make($path, $request->user(), $permit, 'completion_attachment');
+    }
+
+    public function complete(Request $request, string $token, WorkPermitWorkflowNotifier $notifier): RedirectResponse
+    {
+        $data = $request->validate([
+            'report_id' => ['required', 'integer'],
+            'decision' => ['required', 'in:approved,revision'],
+            'completion_review_notes' => ['required_if:decision,revision', 'nullable', 'string', 'min:10', 'max:1000'],
+        ]);
+
+        $permit = DB::transaction(function () use ($request, $token, $data): WorkPermit {
             $permit = WorkPermit::where('public_token', $token)->lockForUpdate()->firstOrFail();
-            abort_unless($permit->assigned_division === 'MEP' && $permit->status === 'approved', 409, 'Pekerjaan belum dapat ditandai selesai.');
-            $assignments->ensureWorkAssignee($permit, $request->user());
-            $permit->update(['status' => 'completed', 'completed_by' => $request->user()->id, 'completed_at' => now()]);
+            abort_unless($request->user()->canValidateDivision('MEP'), 403);
+            abort_unless($permit->acceptsCompletionReport(), 409, 'Pekerjaan belum dapat diperiksa.');
+            $report = $permit->completionReports()->where('status', 'pending')->find($data['report_id']);
+            abort_unless($report, 409, 'Laporan pekerjaan sudah diproses atau telah diganti.');
+            $approved = $data['decision'] === 'approved';
+            $report->update([
+                'status' => $data['decision'],
+                'review_notes' => $data['completion_review_notes'] ?? null,
+                'reviewed_by' => $request->user()->id,
+                'reviewed_at' => now(),
+            ]);
+            if ($approved) {
+                $permit->update(['status' => 'refund_processing', 'completed_by' => $request->user()->id, 'completed_at' => now()]);
+            }
             $permit->statusLogs()->create([
                 'actor_id' => $request->user()->id,
                 'from_status' => 'approved',
-                'to_status' => 'completed',
-                'action' => 'work_completed',
+                'to_status' => $permit->status,
+                'action' => $approved ? 'completion_report_approved' : 'completion_report_revision',
+                'notes' => $report->review_notes,
+                'metadata' => ['completion_report_id' => $report->id],
             ]);
 
             return $permit;
         });
 
-        $notifier->notifyApplicant($permit, 'Pekerjaan Ditandai Selesai', $permit->deposit_required ? 'Management akan memproses pengembalian security deposit.' : 'Proses izin kerja telah selesai.');
+        if ($data['decision'] === 'revision') {
+            $notifier->notifyApplicant($permit, 'Bukti Pekerjaan Perlu Diperbaiki', $data['completion_review_notes'], true);
 
-        return back()->with('success', 'Pekerjaan telah ditandai selesai.');
+            return back()->with('success', 'Permintaan perbaikan bukti dikirim ke pemohon.');
+        }
+
+        $this->notifyFinanceOfRefund($permit, $notifier);
+
+        return back()->with('success', 'Penyelesaian disetujui. Pengembalian deposit diteruskan ke Finance.');
     }
 
     public function startRefund(Request $request, string $token, WorkPermitWorkflowNotifier $notifier, PermitAssignmentService $assignments): RedirectResponse
@@ -446,65 +482,16 @@ class MEPController extends Controller
             return $permit;
         });
 
-        $notifier->notifyApplicant(
-            $permit,
-            'Pengembalian Deposit Diproses',
-            'Management sedang memproses pengembalian security deposit.',
-        );
+        $this->notifyFinanceOfRefund($permit, $notifier);
 
         return back()->with('success', 'Proses pengembalian deposit dimulai.');
     }
 
-    public function finishRefund(Request $request, string $token, WorkPermitWorkflowNotifier $notifier, PermitAssignmentService $assignments, MalwareScanner $malwareScanner): RedirectResponse
+    private function notifyFinanceOfRefund(WorkPermit $permit, WorkPermitWorkflowNotifier $notifier): void
     {
-        if ($request->has('refund_amount')) {
-            $request->merge([
-                'refund_amount' => WorkPermit::normalizeRupiahAmount($request->input('refund_amount')),
-            ]);
-        }
-
-        $data = $request->validate([
-            'refund_amount' => ['required', 'numeric', 'min:1', 'max:999999999999.99'],
-            'refund_proof' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
-            'refund_notes' => ['nullable', 'string', 'max:1000'],
-        ]);
-        $malwareScanner->scan($request->file('refund_proof'), 'refund_proof');
-        $path = $request->file('refund_proof')->store('permits/work/refund-proofs', 'local');
-
-        try {
-            $permit = DB::transaction(function () use ($request, $token, $data, $path, $assignments): WorkPermit {
-                $permit = WorkPermit::where('public_token', $token)->lockForUpdate()->firstOrFail();
-                abort_unless($permit->assigned_division === 'MEP' && $permit->status === 'refund_processing', 409);
-                $assignments->ensureWorkAssignee($permit, $request->user());
-                abort_if((float) $data['refund_amount'] > (float) $permit->deposit_amount, 422, 'Nominal pengembalian melebihi deposit.');
-                $permit->update([
-                    'status' => 'refunded',
-                    'refund_amount' => $data['refund_amount'],
-                    'refund_proof_path' => $path,
-                    'refund_proof_type' => $request->file('refund_proof')->getMimeType(),
-                    'refund_notes' => $data['refund_notes'] ?? null,
-                    'refund_processed_by' => $request->user()->id,
-                    'refund_processed_at' => now(),
-                ]);
-                $permit->statusLogs()->create([
-                    'actor_id' => $request->user()->id,
-                    'from_status' => 'refund_processing',
-                    'to_status' => 'refunded',
-                    'action' => 'refund_completed',
-                    'notes' => $data['refund_notes'] ?? null,
-                    'metadata' => ['refund_amount' => $data['refund_amount']],
-                ]);
-
-                return $permit;
-            });
-        } catch (Throwable $exception) {
-            Storage::disk('local')->delete($path);
-            throw $exception;
-        }
-
-        $notifier->notifyApplicant($permit, 'Security Deposit Dikembalikan', 'Pengembalian security deposit telah diproses oleh Management. Bukti pengembalian tersedia pada halaman status.');
-
-        return back()->with('success', 'Pengembalian deposit berhasil dicatat.');
+        $notifier->notifyDivision($permit, 'FIN', 'Pengembalian Deposit Perlu Diproses',
+            "Catat pengembalian deposit untuk {$permit->permit_number} setelah transfer dilakukan.",
+            'finance', WorkPermit::needsFinanceAction()->count(), false);
     }
 
     public function readNotification(PermitNotification $notification): RedirectResponse
@@ -570,7 +557,7 @@ class MEPController extends Controller
             'Invoice Deposit Perlu Diunggah',
             "Finance perlu mengunggah invoice deposit #{$permit->permit_number}.",
             'finance',
-            WorkPermit::where('assigned_division', 'MEP')->whereIn('status', ['awaiting_invoice', 'payment_review'])->count(),
+            WorkPermit::needsFinanceAction()->count(),
         );
         $notifier->notifyStaffWhatsapp($permit, 'deposit_invoice_requested_'.$permit->updated_at->timestamp, 'Invoice Deposit Perlu Disiapkan', "Finance perlu mengunggah invoice deposit #{$permit->permit_number} sebesar Rp ".number_format((float) $permit->deposit_amount, 0, ',', '.').'.');
 

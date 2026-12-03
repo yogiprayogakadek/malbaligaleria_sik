@@ -19,7 +19,7 @@ class StaffWorkPermitController extends Controller
     {
         $permit = WorkPermit::query()
             ->where('public_token', $token)
-            ->with('workers', 'revisions', 'revoker', 'documentVersions.replacer', 'depositInvoiceRecipientConfirmer')
+            ->with('workers', 'revisions', 'revoker', 'documentVersions.replacer', 'depositInvoiceRecipientConfirmer', 'latestCompletionReport')
             ->firstOrFail();
         $this->authorizeStaff($request, $permit);
 
@@ -244,7 +244,7 @@ class StaffWorkPermitController extends Controller
             'TR' => $query->where('assigned_division', 'TR')->where('status', 'tr_review'),
             'EP' => $query->where('assigned_division', 'EP')->where('status', 'ep_review'),
             'MEP' => $query->needsMepAction(),
-            'FIN' => $query->where('assigned_division', 'MEP')->whereIn('status', ['awaiting_invoice', 'payment_review']),
+            'FIN' => $query->needsFinanceAction(),
         };
 
         return $query->first();

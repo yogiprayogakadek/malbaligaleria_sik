@@ -19,7 +19,7 @@ class FinanceController extends Controller
 {
     public function index(Request $request)
     {
-        $status = in_array($request->query('status'), ['all', 'action', 'awaiting_invoice', 'payment_review', 'payment_revision', 'verified'], true)
+        $status = in_array($request->query('status'), ['all', 'action', 'awaiting_invoice', 'payment_review', 'payment_revision', 'refund_processing', 'verified'], true)
             ? $request->query('status')
             : 'action';
 
@@ -27,7 +27,7 @@ class FinanceController extends Controller
         if ($status === 'verified') {
             $query->whereNotNull('payment_verified_at');
         } elseif ($status === 'action') {
-            $query->whereIn('status', ['awaiting_invoice', 'payment_review']);
+            $query->needsFinanceAction();
         } elseif ($status !== 'all') {
             $query->where('status', $status);
         }
@@ -178,6 +178,71 @@ class FinanceController extends Controller
         }
 
         return redirect()->route('finance.index')->with('success', 'Status pembayaran berhasil diperbarui.');
+    }
+
+    public function finishRefund(Request $request, string $token, WorkPermitWorkflowNotifier $notifier, MalwareScanner $malwareScanner): RedirectResponse
+    {
+        $permit = WorkPermit::where('public_token', $token)->firstOrFail();
+        $this->ensureRefundPending($permit, $request);
+
+        if ($request->has('refund_amount')) {
+            $request->merge([
+                'refund_amount' => WorkPermit::normalizeRupiahAmount($request->input('refund_amount')),
+            ]);
+        }
+
+        $data = $request->validate([
+            'refund_amount' => ['required', 'numeric', 'min:1', 'max:999999999999.99'],
+            'refund_proof' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'refund_notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $malwareScanner->scan($request->file('refund_proof'), 'refund_proof');
+        $path = $request->file('refund_proof')->store('permits/work/refund-proofs', 'local');
+        if ($path === false) {
+            throw new \RuntimeException('Bukti pengembalian gagal disimpan.');
+        }
+
+        try {
+            $permit = DB::transaction(function () use ($request, $token, $data, $path): WorkPermit {
+                $permit = WorkPermit::where('public_token', $token)->lockForUpdate()->firstOrFail();
+                $this->ensureRefundPending($permit, $request);
+                abort_if((float) $data['refund_amount'] > (float) $permit->deposit_amount, 422, 'Nominal pengembalian melebihi deposit.');
+                $permit->update([
+                    'status' => 'refunded',
+                    'refund_amount' => $data['refund_amount'],
+                    'refund_proof_path' => $path,
+                    'refund_proof_type' => $request->file('refund_proof')->getMimeType(),
+                    'refund_notes' => $data['refund_notes'] ?? null,
+                    'refund_processed_by' => $request->user()->id,
+                    'refund_processed_at' => now(),
+                ]);
+                $permit->statusLogs()->create([
+                    'actor_id' => $request->user()->id,
+                    'from_status' => 'refund_processing',
+                    'to_status' => 'refunded',
+                    'action' => 'refund_completed',
+                    'notes' => $data['refund_notes'] ?? null,
+                    'metadata' => ['refund_amount' => $data['refund_amount']],
+                ]);
+
+                return $permit;
+            });
+        } catch (Throwable $exception) {
+            Storage::disk('local')->delete($path);
+            throw $exception;
+        }
+
+        $notifier->notifyApplicant($permit, 'Security Deposit Dikembalikan', 'Finance telah mencatat pengembalian deposit. Bukti transfer tersedia pada halaman status.', true);
+
+        return back()->with('success', 'Pengembalian deposit berhasil dicatat.');
+    }
+
+    private function ensureRefundPending(WorkPermit $permit, Request $request): void
+    {
+        abort_unless($request->user()->canValidateDivision('FIN'), 403);
+        abort_unless($permit->permit_kind === 'work' && $permit->assigned_division === 'MEP'
+            && $permit->deposit_required && $permit->payment_verified_at
+            && $permit->status === 'refund_processing', 409, 'Pengembalian deposit belum siap dicatat atau sudah selesai.');
     }
 
     public function readNotification(PermitNotification $notification): RedirectResponse

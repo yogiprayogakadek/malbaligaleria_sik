@@ -26,6 +26,8 @@ AUDIT_CHAIN_KEY=base64-key-khusus-minimal-32-byte
 
 Backup terenkripsi dan pemindaian malware menghasilkan peringatan bila belum diaktifkan. Keduanya sebaiknya aktif sebelum sistem menerima data pemohon sebenarnya.
 
+Form bukti penyelesaian izin kerja menerima maksimal lima lampiran, masing-masing 5 MB. Atur batas unggahan PHP untuk mengizinkan setidaknya 5 MB per file dan batas total permintaan minimal 30 MB di PHP dan reverse proxy agar tersedia ruang untuk data formulir.
+
 Buat `AUDIT_CHAIN_KEY` sebelum menjalankan migration rantai audit:
 
 ```bash

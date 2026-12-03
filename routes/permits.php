@@ -81,6 +81,10 @@ Route::prefix('work-permits')->name('work-permits.')->group(function () {
         ->middleware(['signed', 'throttle:30,1'])
         ->where('token', '[A-Za-z0-9]{64}')
         ->name('refund-proof');
+    Route::post('/status/{token}/completion-report', [WorkPermitApplicantController::class, 'uploadCompletionReport'])
+        ->middleware('throttle:10,1')
+        ->where('token', '[A-Za-z0-9]{64}')
+        ->name('completion-report.store');
     Route::get('/status/{token}/refund-proof/preview', [WorkPermitApplicantController::class, 'previewRefundProof'])
         ->middleware(['signed', 'throttle:30,1'])
         ->where('token', '[A-Za-z0-9]{64}')

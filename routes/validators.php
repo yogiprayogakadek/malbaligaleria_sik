@@ -73,12 +73,16 @@ Route::prefix('mep')->name('mep.')->middleware(['auth', EnsureMEPValidator::clas
     Route::post('/work-permits/{token}/coordination/complete', [MEPController::class, 'completeCoordination'])->where('token', '[A-Za-z0-9]{64}')->name('work-permits.coordination.complete');
     Route::post('/work-permits/{token}/decision', [MEPController::class, 'finalDecision'])->where('token', '[A-Za-z0-9]{64}')->name('work-permits.decision');
     Route::post('/work-permits/{token}/complete', [MEPController::class, 'complete'])->where('token', '[A-Za-z0-9]{64}')->name('work-permits.complete');
+    Route::get('/work-permits/{token}/completion-reports/{report}/{index}', [MEPController::class, 'completionAttachment'])
+        ->where('token', '[A-Za-z0-9]{64}')->whereNumber(['report', 'index'])
+        ->middleware('throttle:30,1')->name('work-permits.completion-attachment');
     Route::post('/work-permits/{token}/refund/start', [MEPController::class, 'startRefund'])->where('token', '[A-Za-z0-9]{64}')->name('work-permits.refund.start');
-    Route::post('/work-permits/{token}/refund/finish', [MEPController::class, 'finishRefund'])->where('token', '[A-Za-z0-9]{64}')->name('work-permits.refund.finish');
 });
 
 Route::prefix('finance')->name('finance.')->middleware(['auth', EnsureFinanceValidator::class])->group(function () {
     Route::get('/', [FinanceController::class, 'index'])->name('index');
+    Route::post('/work-permits/{token}/refund/finish', [FinanceController::class, 'finishRefund'])
+        ->where('token', '[A-Za-z0-9]{64}')->name('work-permits.refund.finish');
     Route::post('/work-permits/{token}/invoice', [FinanceController::class, 'uploadInvoice'])
         ->where('token', '[A-Za-z0-9]{64}')
         ->name('work-permits.invoice');

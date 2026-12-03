@@ -7,6 +7,7 @@ use App\Models\WorkPermit;
 use App\Services\DepositInvoiceService;
 use App\Services\PermitPdfService;
 use App\Services\WorkPermitWorkflowNotifier;
+use App\Support\ApplicantStatusUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -21,7 +22,7 @@ class WorkPermitApplicantController extends Controller
 {
     public function show(Request $request, string $token): Response|RedirectResponse
     {
-        $permit = $this->permit($request, $token)->load(['statusLogs', 'revisions']);
+        $permit = $this->permit($request, $token)->load(['statusLogs', 'revisions', 'latestCompletionReport']);
 
         if ($request->user()?->isStaff()) {
             return redirect()->route('staff.work-permits.show', $permit->public_token);
@@ -31,10 +32,71 @@ class WorkPermitApplicantController extends Controller
             ? URL::temporarySignedRoute('work-permits.letter.preview', now()->addDays(30), ['token' => $permit->applicant_token])
             : null;
 
+        $completionReportUrl = $permit->user_id !== null && $request->user()?->id !== $permit->user_id
+            ? URL::temporarySignedRoute('work-permits.completion-report.store', now()->addHours(2), ['token' => $token], false)
+            : route('work-permits.completion-report.store', $token);
+
         return response()
-            ->view('portal.permits.work.status', compact('permit', 'letterPreviewUrl'))
+            ->view('portal.permits.work.status', compact('permit', 'letterPreviewUrl', 'completionReportUrl'))
             ->header('Cache-Control', 'private, no-store, max-age=0')
             ->header('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    public function uploadCompletionReport(Request $request, string $token, WorkPermitWorkflowNotifier $notifier, MalwareScanner $scanner): RedirectResponse
+    {
+        $permit = $this->permit($request, $token);
+        abort_unless($permit->acceptsCompletionReport(), 409, 'Laporan pekerjaan belum dapat dikirim.');
+        abort_if($permit->completionReports()->where('status', 'pending')->exists(), 409, 'Laporan pekerjaan sedang diperiksa.');
+
+        $data = $request->validate([
+            'attachments' => ['required', 'array', 'list', 'min:1', 'max:5'],
+            'attachments.*' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'completion_notes' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'attachments.required' => 'Unggah minimal satu bukti pekerjaan.',
+            'attachments.max' => 'Unggah maksimal lima lampiran.',
+            'attachments.*.mimes' => 'Lampiran harus berupa JPG, PNG, atau PDF.',
+            'attachments.*.max' => 'Ukuran tiap lampiran maksimal 5 MB.',
+        ]);
+
+        $paths = [];
+        try {
+            foreach ($data['attachments'] as $file) {
+                $scanner->scan($file, 'attachments');
+                $path = $file->store('permits/work/completion-reports', 'local');
+                if ($path === false) {
+                    throw new \RuntimeException('Bukti pekerjaan gagal disimpan.');
+                }
+                $paths[] = $path;
+            }
+
+            DB::transaction(function () use ($permit, $data, $paths, $request): void {
+                $locked = WorkPermit::query()->lockForUpdate()->findOrFail($permit->id);
+                abort_unless($locked->acceptsCompletionReport()
+                    && ! $locked->completionReports()->where('status', 'pending')->exists(),
+                    409, 'Laporan pekerjaan sedang diperiksa atau permohonan sudah berubah.');
+
+                $report = $locked->completionReports()->create([
+                    'attachments' => $paths,
+                    'notes' => $data['completion_notes'] ?? null,
+                ]);
+                $locked->statusLogs()->create([
+                    'actor_id' => $request->user()?->id === $locked->user_id ? $locked->user_id : null,
+                    'from_status' => 'approved',
+                    'to_status' => 'approved',
+                    'action' => 'completion_report_uploaded',
+                    'metadata' => ['completion_report_id' => $report->id],
+                ]);
+            });
+        } catch (Throwable $exception) {
+            Storage::disk('local')->delete($paths);
+            throw $exception;
+        }
+
+        $notifier->notifyDivision($permit, 'MEP', 'Bukti Pekerjaan Perlu Diperiksa',
+            "Pemohon mengirim bukti penyelesaian untuk {$permit->permit_number}.", 'work', WorkPermit::needsMepAction()->count(), false);
+
+        return redirect()->to(ApplicantStatusUrl::work($permit))->with('success', 'Bukti pekerjaan dikirim ke Engineering.');
     }
 
     public function uploadPaymentProof(Request $request, string $token, WorkPermitWorkflowNotifier $notifier, MalwareScanner $malwareScanner): RedirectResponse
@@ -91,7 +153,7 @@ class WorkPermitApplicantController extends Controller
             'Bukti Deposit Baru',
             "Bukti pembayaran #{$permit->permit_number} menunggu verifikasi Finance.",
             'finance',
-            WorkPermit::where('assigned_division', 'MEP')->where('status', 'payment_review')->count(),
+            WorkPermit::needsFinanceAction()->count(),
         );
         $notifier->notifyStaffWhatsapp($permit, 'payment_proof_uploaded_'.$permit->updated_at->timestamp, 'Bukti Deposit Baru', "Bukti pembayaran #{$permit->permit_number} menunggu verifikasi Finance.");
         $notifier->notifyApplicant(

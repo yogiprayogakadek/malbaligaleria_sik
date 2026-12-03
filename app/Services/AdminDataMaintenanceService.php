@@ -9,6 +9,7 @@ use App\Models\PermitNotification;
 use App\Models\User;
 use App\Models\WhatsappMessageLog;
 use App\Models\WorkPermit;
+use App\Models\WorkPermitCompletionReport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -271,9 +272,14 @@ class AdminDataMaintenanceService
             : ['id_doc_path', 'assignment_letter_path', 'payment_proof_path', 'deposit_invoice_path', 'refund_proof_path', 'official_document_path'];
         $table = $dataset === 'loading' ? 'loading_permits' : 'work_permits';
 
-        return DB::table($table)->whereIn('id', $ids)->get($fields)
-            ->flatMap(fn ($row) => collect($fields)->map(fn (string $field) => $row->{$field} ?? null))
-            ->filter(fn ($path) => is_string($path) && $path !== '')
+        $files = DB::table($table)->whereIn('id', $ids)->get($fields)
+            ->flatMap(fn ($row) => collect($fields)->map(fn (string $field) => $row->{$field} ?? null));
+        if ($dataset === 'work') {
+            $files = $files->concat(WorkPermitCompletionReport::whereIn('work_permit_id', $ids)
+                ->get(['attachments'])->flatMap(fn (WorkPermitCompletionReport $report) => $report->attachments));
+        }
+
+        return $files->filter(fn ($path) => is_string($path) && $path !== '')
             ->unique()->values()->all();
     }
 

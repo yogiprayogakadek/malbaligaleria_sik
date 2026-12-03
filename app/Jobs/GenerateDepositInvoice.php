@@ -47,7 +47,7 @@ class GenerateDepositInvoice implements ShouldQueue
                 'Invoice Deposit Perlu Diunggah Manual',
                 "Invoice otomatis #{$permit->permit_number} gagal dibuat. Unggah invoice melalui antrean Finance.",
                 'finance',
-                WorkPermit::query()->where('assigned_division', 'MEP')->whereIn('status', ['awaiting_invoice', 'payment_review'])->count(),
+                WorkPermit::needsFinanceAction()->count(),
             );
         }
     }

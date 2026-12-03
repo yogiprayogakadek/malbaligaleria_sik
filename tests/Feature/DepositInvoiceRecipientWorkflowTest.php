@@ -516,8 +516,9 @@ class DepositInvoiceRecipientWorkflowTest extends TestCase
             'status' => 'refund_processing',
             'deposit_required' => true,
             'deposit_amount' => 5250000,
+            'payment_verified_at' => now(),
         ]);
-        $this->actingAs($mep)->post(route('mep.work-permits.refund.finish', $refundPermit->public_token), [
+        $this->actingAs($this->validator('FIN'))->post(route('finance.work-permits.refund.finish', $refundPermit->public_token), [
             'refund_amount' => 'Rp 2.500.000',
             'refund_proof' => UploadedFile::fake()->create('refund.pdf', 80, 'application/pdf'),
         ])->assertRedirect();

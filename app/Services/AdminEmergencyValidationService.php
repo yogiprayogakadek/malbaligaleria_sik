@@ -136,7 +136,7 @@ class AdminEmergencyValidationService
                 'Invoice Deposit Perlu Disiapkan',
                 "Finance perlu mengunggah invoice deposit #{$permit->permit_number}.",
                 'finance',
-                WorkPermit::whereIn('status', ['awaiting_invoice', 'payment_review'])->count(),
+                WorkPermit::needsFinanceAction()->count(),
                 false,
             );
             $this->workNotifier->notifyStaffWhatsapp($permit, 'admin_deposit_invoice_requested_'.$permit->updated_at->timestamp, 'Invoice Deposit Perlu Disiapkan', "Finance perlu mengunggah invoice deposit #{$permit->permit_number}.");

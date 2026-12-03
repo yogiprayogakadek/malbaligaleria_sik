@@ -4,16 +4,17 @@
   'previewUrl',
   'downloadUrl' => null,
   'scheduleText' => null,
+  'inactiveLabel' => null,
 ])
 
 @php
-  $scanUrl = route('scanner.verify', ['token' => $qrToken]);
-  $qrSvg = \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(132)->margin(1)->generate($scanUrl);
+  $qrSvg = $inactiveLabel ? null : \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(132)->margin(1)
+    ->generate(route('scanner.verify', ['token' => $qrToken]));
 @endphp
 
 <aside class="gate-pass-card" aria-label="Kartu Pas Izin Digital">
   <div class="gate-pass-banner">
-    <strong>DISETUJUI &amp; AKTIF</strong>
+    <strong>{{ $inactiveLabel ?? 'DISETUJUI & AKTIF' }}</strong>
     <svg width="18" height="18" aria-hidden="true"><use href="#i-shield-check"/></svg>
   </div>
 
@@ -24,12 +25,14 @@
     </div>
   @endif
 
-  <div class="gate-pass-qr" aria-label="QR Code Verifikasi Pos Security">
-    {!! $qrSvg !!}
-  </div>
-  <p style="margin: 8px 0 14px; font-size: var(--text-xs); color: var(--c-text-2); text-align: center;">
-    Tunjukkan QR atau Kode Surat ini kepada petugas Security di pos masuk.
-  </p>
+  @if($qrSvg)
+    <div class="gate-pass-qr" aria-label="QR Code Verifikasi Pos Security">
+      {!! $qrSvg !!}
+    </div>
+    <p style="margin: 8px 0 14px; font-size: var(--text-xs); color: var(--c-text-2); text-align: center;">
+      Tunjukkan QR atau Kode Surat ini kepada petugas Security di pos masuk.
+    </p>
+  @endif
 
   <dl class="detail-dl">
     <dt>Nomor Surat</dt><dd><code>{{ $permit->permit_number }}</code></dd>
