@@ -66,7 +66,7 @@
           @if($permit->applicant_email)
             <dt>Email PIC</dt><dd>{{ $permit->applicant_email }}</dd>
           @endif
-          <dt>Arah Loading</dt>
+          <dt>Bentuk Perizinan</dt>
           <dd><span class="dir-badge dir-badge--{{ $permit->direction }}">{{ $permit->direction_label }}</span></dd>
           <dt>Tanggal Mulai</dt><dd>{{ $permit->start_date->format('d F Y') }}</dd>
           <dt>Tanggal Selesai</dt><dd>{{ $permit->end_date->format('d F Y') }}</dd>
@@ -164,9 +164,9 @@
       @endif
 
       @if($permit->status === 'approved' && !$permit->revoked_at)
-        <section class="permit-revoke-panel detail-card" aria-labelledby="revokeLoadingTitle">
+        <section class="permit-revoke-panel permit-revoke-panel--tr-loading detail-card" aria-labelledby="revokeLoadingTitle">
           <div><h2 id="revokeLoadingTitle" class="detail-card-title">Cabut surat izin</h2><p class="page-subtitle">QR dan unduhan surat akan langsung dinonaktifkan. Tindakan ini tetap tercatat dalam audit.</p></div>
-          <form action="{{ route('staff.permit-revocations.loading', $permit->permit_number) }}" method="POST" data-confirm="Cabut surat izin ini? QR dan dokumen resmi tidak dapat digunakan lagi." data-staff-action-progress="Mencabut surat izin" style="margin-top:12px;">
+          <form action="{{ route('staff.permit-revocations.loading', $permit->permit_number) }}" method="POST" data-confirm="Cabut surat izin ini? QR dan dokumen resmi tidak dapat digunakan lagi." data-staff-action-progress="Mencabut surat izin">
             @csrf
             <div class="pf">
               <label for="revocation_reason">Alasan pencabutan <span class="req">*</span></label>

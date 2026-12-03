@@ -85,7 +85,7 @@
                 @endif
               </td>
               <td><strong>{{ $event->securityOfficer?->name ?? 'Tidak tercatat' }}</strong><small>{{ $event->securityOfficer?->officer_id ?? '-' }}</small></td>
-              <td><span class="gate-evidence-status gate-evidence-status--{{ $event->event === 'check_in' ? 'in' : 'out' }}">{{ $event->event === 'check_in' ? 'Barang masuk' : 'Barang keluar' }}</span></td>
+              <td><span class="gate-evidence-status gate-evidence-status--{{ $event->event === 'check_in' ? 'in' : 'out' }}">{{ $event->event_label }}</span></td>
               <td>{{ $event->item_quantity ? number_format($event->item_quantity).' '.($event->loadingPermit?->item_unit ?? '') : '-' }}</td>
               <td class="gate-evidence-note">{{ $event->security_note ?: '-' }}</td>
               <td>
@@ -107,7 +107,7 @@
       @forelse($events as $event)
         <article>
           <header>
-            <span class="gate-evidence-status gate-evidence-status--{{ $event->event === 'check_in' ? 'in' : 'out' }}">{{ $event->event === 'check_in' ? 'Barang masuk' : 'Barang keluar' }}</span>
+            <span class="gate-evidence-status gate-evidence-status--{{ $event->event === 'check_in' ? 'in' : 'out' }}">{{ $event->event_label }}</span>
             <time>{{ $event->occurred_at->format('d M Y, H:i') }} WITA</time>
           </header>
           <div>

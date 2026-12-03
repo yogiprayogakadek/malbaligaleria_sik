@@ -42,6 +42,7 @@ class AdminSecurityReconciliationController extends Controller
         $latestGateEventIds = SecurityGateEvent::query()
             ->selectRaw('MAX(id)')
             ->where('permit_type', 'loading')
+            ->where('is_supplemental', false)
             ->groupBy('permit_id');
         $openAccessQuery = SecurityGateEvent::query()
             ->where('permit_type', 'loading')
@@ -52,6 +53,7 @@ class AdminSecurityReconciliationController extends Controller
             ->select('security_gate_events.*')
             ->join('loading_permits', 'loading_permits.id', '=', 'security_gate_events.permit_id')
             ->where('security_gate_events.permit_type', 'loading')
+            ->where('security_gate_events.is_supplemental', false)
             ->whereBetween('security_gate_events.occurred_at', [$dateFrom, $dateTo])
             ->where(function ($query): void {
                 $query->whereRaw('DATE(security_gate_events.occurred_at) < DATE(loading_permits.start_date)')

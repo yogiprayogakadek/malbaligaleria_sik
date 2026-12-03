@@ -47,6 +47,7 @@ class ScannerGateController extends Controller
             'token' => ['nullable', 'string', 'size:64', 'regex:/^[A-Za-z0-9]+$/'],
             'letter_code' => ['nullable', 'string', 'size:8', 'regex:/^[A-HJ-NP-Z2-9]+$/'],
             'event' => ['required', Rule::in(['check_in', 'check_out'])],
+            'is_supplemental' => ['sometimes', 'boolean'],
             'item_quantity' => ['nullable', 'integer', 'min:1'],
             'security_note' => ['nullable', 'string', 'max:1000'],
             'challenge' => ['required', 'string', 'size:64'],
@@ -84,13 +85,7 @@ class ScannerGateController extends Controller
         );
 
         $this->validateOutboundQuantity($permit, $data);
-        $progress = $permit->outboundProgress();
-        abort_if($progress['completed'] ?? false, 409, 'Seluruh jumlah barang keluar telah tercatat. Surat hanya dapat dilihat.');
-        if ($data['event'] === 'check_out' && $permit->tracksOutboundQuantity() && $data['item_quantity'] > $progress['remaining']) {
-            throw ValidationException::withMessages([
-                'item_quantity' => 'Jumlah barang keluar melebihi sisa pada surat.',
-            ]);
-        }
+        $supplemental = $this->ensureEvidenceAllowed($permit, $data);
         $reviewer = User::query()->validatorForDivision('TR')->find($permit->reviewed_by);
         try {
             $pdf->assertLoadingPermitIntegrity($permit);
@@ -104,27 +99,25 @@ class ScannerGateController extends Controller
             $permit->permit_number,
             $officer->officer_id,
             $data['event'],
+            $supplemental,
         );
 
         try {
             $event = DB::transaction(function () use ($request, $data, $permit, $officer, $evidence, $reviewer): SecurityGateEvent {
+                if (DB::connection()->getDriverName() === 'sqlite') {
+                    // SQLite ignores FOR UPDATE. Lock writes before reading the latest gate events.
+                    LoadingPermit::query()->whereKey($permit->id)->toBase()->update(['id' => $permit->id]);
+                }
                 $lockedPermit = LoadingPermit::query()->whereKey($permit->id)->lockForUpdate()->firstOrFail();
                 abort_if($lockedPermit->revoked_at || $lockedPermit->status !== 'approved', 409, 'Surat izin tidak aktif.');
                 abort_if($lockedPermit->isExpired(), 409, 'Surat izin sudah kedaluwarsa.');
                 $this->validateEventDirection($lockedPermit, $data['event']);
-                $progress = $lockedPermit->outboundProgress();
-                abort_if($progress['completed'] ?? false, 409, 'Seluruh jumlah barang keluar telah tercatat. Surat hanya dapat dilihat.');
-                if ($data['event'] === 'check_out'
-                    && $lockedPermit->tracksOutboundQuantity()
-                    && $data['item_quantity'] > $progress['remaining']) {
-                    throw ValidationException::withMessages([
-                        'item_quantity' => 'Jumlah barang keluar melebihi sisa pada surat.',
-                    ]);
-                }
+                $supplemental = $this->ensureEvidenceAllowed($lockedPermit, $data);
                 $event = SecurityGateEvent::query()->create([
                     'permit_type' => 'loading',
                     'permit_id' => $permit->id,
                     'event' => $data['event'],
+                    'is_supplemental' => $supplemental,
                     'item_quantity' => $data['event'] === 'check_out' && $lockedPermit->tracksOutboundQuantity()
                         ? $data['item_quantity']
                         : null,
@@ -143,6 +136,7 @@ class ScannerGateController extends Controller
 
                 if ($reviewer) {
                     $movement = $event->event === 'check_in' ? 'barang masuk' : 'barang keluar';
+                    $evidenceLabel = $event->is_supplemental ? 'foto masuk pelengkap' : "foto bukti {$movement}";
                     $quantity = $event->item_quantity ? " Jumlah: {$event->item_quantity} {$lockedPermit->item_unit}." : '';
                     $note = $event->security_note ? ' Catatan: '.mb_substr($event->security_note, 0, 180) : '';
                     PermitNotification::query()->create([
@@ -150,13 +144,13 @@ class ScannerGateController extends Controller
                         'permit_id' => $permit->id,
                         'workspace_division' => 'TR',
                         'type' => 'gate_evidence_uploaded',
-                        'title' => $event->event === 'check_in' ? 'Foto Bukti Barang Masuk' : 'Foto Bukti Barang Keluar',
-                        'body' => "{$officer->name} mengunggah foto bukti {$movement} untuk #{$lockedPermit->permit_number}.{$quantity}{$note}",
+                        'title' => $event->is_supplemental ? 'Foto Masuk Pelengkap' : ($event->event === 'check_in' ? 'Foto Bukti Barang Masuk' : 'Foto Bukti Barang Keluar'),
+                        'body' => "{$officer->name} mengunggah {$evidenceLabel} untuk #{$lockedPermit->permit_number}.{$quantity}{$note}",
                     ]);
                 }
 
                 return $event;
-            });
+            }, 3);
         } catch (Throwable $exception) {
             Storage::disk('local')->delete($evidence['path']);
             throw $exception;
@@ -174,18 +168,23 @@ class ScannerGateController extends Controller
         }
 
         $permit->refresh();
-        $progress = $permit->outboundProgress();
+        $events = $permit->gateEvents()->get();
+        $progress = $permit->outboundProgress($events);
 
         return response()->json([
-            'message' => $event->event === 'check_in' ? 'Check-in berhasil dicatat.' : 'Check-out berhasil dicatat.',
-            'gate_status' => $event->event,
+            'message' => $event->is_supplemental
+                ? 'Foto masuk pelengkap berhasil disimpan.'
+                : ($event->event === 'check_in' ? 'Check-in berhasil dicatat.' : 'Check-out berhasil dicatat.'),
+            'gate_status' => $event->is_supplemental ? 'check_out' : $event->event,
             'occurred_at' => $event->occurred_at->format('d M Y, H:i').' WITA',
             'officer_name' => $officer->name,
             'outbound_progress' => $progress,
+            'inbound_evidence_missing' => $permit->inboundEvidenceMissing($events),
             'gate_event' => [
                 'id' => $event->id,
                 'event' => $event->event,
-                'event_label' => $event->event === 'check_in' ? 'Barang masuk' : 'Barang keluar',
+                'event_label' => $event->event_label,
+                'is_supplemental' => $event->is_supplemental,
                 'item_quantity' => $event->item_quantity,
                 'item_unit' => $event->item_quantity ? $permit->item_unit : null,
                 'security_note' => $event->security_note,
@@ -198,6 +197,30 @@ class ScannerGateController extends Controller
                 ),
             ],
         ]);
+    }
+
+    private function ensureEvidenceAllowed(LoadingPermit $permit, array $data): bool
+    {
+        $events = $permit->gateEvents()->get();
+        $progress = $permit->outboundProgress($events);
+        $isSupplemental = (bool) ($data['is_supplemental'] ?? false);
+
+        if ($progress['completed'] ?? false) {
+            abort_unless($isSupplemental && $data['event'] === 'check_in' && $permit->inboundEvidenceMissing($events),
+                409, 'Seluruh jumlah barang keluar telah tercatat. Tidak ada bukti tambahan yang dapat dicatat.');
+
+            return true;
+        }
+
+        abort_if($isSupplemental, 409, 'Foto masuk pelengkap hanya dapat ditambahkan setelah barang keluar selesai.');
+
+        if ($data['event'] === 'check_out' && $data['item_quantity'] > $progress['remaining']) {
+            throw ValidationException::withMessages([
+                'item_quantity' => 'Jumlah barang keluar melebihi sisa pada surat.',
+            ]);
+        }
+
+        return false;
     }
 
     public function evidence(

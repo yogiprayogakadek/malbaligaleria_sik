@@ -156,7 +156,7 @@ class SecurityController extends Controller
             'todayPermitCount' => LoadingPermit::query()->where('status', 'approved')->whereNull('revoked_at')->whereDate('start_date', '<=', $today)->whereDate('end_date', '>=', $today)->count()
                 + WorkPermit::query()->whereIn('status', self::WORK_LETTER_STATUSES)->whereNull('revoked_at')->whereDate('start_date', '<=', $today)->whereDate('end_date', '>=', $today)->count(),
             'gateEvents' => $gateEvents,
-            'checkedInCount' => SecurityGateEvent::query()->whereDate('occurred_at', $today)->where('event', 'check_in')->count(),
+            'checkedInCount' => SecurityGateEvent::query()->whereDate('occurred_at', $today)->where('event', 'check_in')->where('is_supplemental', false)->count(),
             'checkedOutCount' => SecurityGateEvent::query()->whereDate('occurred_at', $today)->where('event', 'check_out')->count(),
         ]);
     }

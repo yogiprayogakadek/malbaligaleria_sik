@@ -114,7 +114,7 @@ class StoreLoadingPermitRequest extends FormRequest
             'applicant_phone.regex' => 'Format nomor HP tidak valid.',
             'applicant_email.email' => 'Format email tidak valid.',
             'applicant_email.required' => 'Email wajib diisi agar pembaruan status dapat dikirim.',
-            'direction.required' => 'Arah loading wajib dipilih.',
+            'direction.required' => 'Bentuk perizinan wajib dipilih.',
             'direction.in' => 'Pilihan arah tidak valid.',
             'start_date.required' => 'Tanggal mulai wajib diisi.',
             'start_date.after_or_equal' => 'Tanggal mulai tidak boleh sebelum hari ini.',

@@ -51,6 +51,8 @@ const evidenceTypeChoice = document.getElementById('evidenceTypeChoice');
 const chooseCheckInButton = document.getElementById('chooseCheckInButton');
 const chooseCheckOutButton = document.getElementById('chooseCheckOutButton');
 const evidenceFileInput = document.getElementById('evidenceFileInput');
+const evidenceHeading = document.getElementById('evidenceHeading');
+const evidenceHelp = document.getElementById('evidenceHelp');
 const downloadOfficialLetterLink = document.getElementById('downloadOfficialLetterLink');
 const downloadOfficialLetterMessage = document.getElementById('downloadOfficialLetterMessage');
 
@@ -180,7 +182,7 @@ function renderGateHistory(events) {
         const title = document.createElement('strong');
         title.textContent = event.event_label;
         const time = document.createElement('time');
-        time.textContent = event.occurred_at;
+        time.textContent = event.is_supplemental ? `Diunggah ${event.occurred_at}` : event.occurred_at;
         header.append(title, time);
 
         const details = document.createElement('dl');
@@ -478,8 +480,10 @@ function showResult(data) {
 
     resetEvidence();
     currentGateChallenge = data.gate_challenge ?? null;
-    const needsEvidence = isValid && !isCompleted && data.permit_type === 'loading' && Boolean(currentGateChallenge);
+    const canSupplement = data.can_add_inbound_supplement === true;
+    const needsEvidence = isValid && (!isCompleted || canSupplement) && data.permit_type === 'loading' && Boolean(currentGateChallenge);
     captureEvidenceButton.hidden = !needsEvidence;
+    captureEvidenceButton.textContent = canSupplement ? 'Tambahkan Foto Masuk Pelengkap' : 'Tambahkan Bukti';
     evidenceCapture.hidden = true;
     evidenceTypeChoice.hidden = true;
     gateActions.hidden = true;
@@ -589,6 +593,7 @@ async function recordGateEvent(event) {
         const payload = new FormData();
         payload.append(currentVerification.type, currentVerification.value);
         payload.append('event', event);
+        if (currentPermitData?.can_add_inbound_supplement) payload.append('is_supplemental', '1');
         payload.append('challenge', currentGateChallenge);
         payload.append('evidence_photo', evidenceBlob, 'bukti-loading.jpg');
         if (!itemQuantityField.hidden) payload.append('item_quantity', itemQuantityInput.value);
@@ -610,15 +615,20 @@ async function recordGateEvent(event) {
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || 'Aktivitas tidak dapat disimpan.');
         currentGateHistory.push(data.gate_event);
+        const completed = Boolean(data.outbound_progress?.completed);
+        const message = completed && !data.gate_event.is_supplemental
+            ? (data.inbound_evidence_missing
+                ? 'Seluruh barang keluar telah tercatat. Pindai ulang jika ada foto masuk yang ingin ditambahkan.'
+                : 'Seluruh jumlah barang keluar telah tercatat. Surat hanya dapat dilihat.')
+            : `${data.message} ${data.occurred_at}`;
         currentPermitData = {
             ...currentPermitData,
-            status: data.outbound_progress?.completed ? 'completed' : 'active',
-            message: data.outbound_progress?.completed
-                ? 'Seluruh jumlah barang keluar telah tercatat. Surat hanya dapat dilihat.'
-                : `${data.message} ${data.occurred_at}`,
+            status: completed ? 'completed' : 'active',
+            message,
             gate_status: data.gate_status,
             gate_challenge: null,
             outbound_progress: data.outbound_progress,
+            can_add_inbound_supplement: false,
             gate_history: currentGateHistory,
         };
         currentGateChallenge = null;
@@ -661,10 +671,21 @@ function configureEvidenceEvent(event) {
 
 function beginEvidence(event) {
     configureEvidenceEvent(event);
-    if (stream) {
+    const supplemental = currentPermitData?.can_add_inbound_supplement === true;
+    evidenceHeading.textContent = supplemental ? 'Foto masuk pelengkap' : 'Foto bukti loading / unloading';
+    evidenceHelp.textContent = supplemental
+        ? 'Pilih foto asli saat barang masuk. Waktu unggah akan dicatat pada riwayat.'
+        : 'Arahkan kamera ke barang atau kendaraan, lalu ambil foto.';
+    checkInButton.textContent = supplemental ? 'Simpan Foto Masuk Pelengkap' : 'Simpan Bukti Masuk';
+    retakeEvidenceButton.textContent = supplemental ? 'Pilih Foto Lain' : 'Ambil ulang';
+    if (supplemental) {
+        evidenceFileInput.removeAttribute('capture');
+        evidenceFileInput.click();
+    } else if (stream) {
         enterEvidenceCamera();
     } else {
-        evidenceFileInput?.click();
+        evidenceFileInput.setAttribute('capture', 'environment');
+        evidenceFileInput.click();
     }
 }
 
@@ -801,6 +822,10 @@ captureEvidenceButton?.addEventListener('click', event => {
     event.preventDefault();
     event.stopPropagation();
     if (evidenceCameraOpening || evidenceCameraActive) return;
+    if (currentPermitData?.can_add_inbound_supplement) {
+        beginEvidence('check_in');
+        return;
+    }
     if (currentPermitData?.direction_code === 'both') {
         evidenceTypeChoice.hidden = false;
         chooseCheckInButton?.focus();
@@ -894,8 +919,7 @@ confirmEvidenceButton?.addEventListener('click', event => {
 cancelEvidenceButton?.addEventListener('click', () => leaveEvidenceCamera(true));
 retakeEvidenceButton?.addEventListener('click', () => {
     resetEvidence();
-    if (stream) enterEvidenceCamera();
-    else evidenceFileInput?.click();
+    if (selectedGateEvent) beginEvidence(selectedGateEvent);
 });
 
 gateHistoryCarousel?.addEventListener('scroll', updateHistoryPosition, { passive: true });

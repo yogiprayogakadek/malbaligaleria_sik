@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
 
 class ScannerEvidenceService
 {
-    public function store(UploadedFile $file, string $permitNumber, string $officerId, string $event): array
+    public function store(UploadedFile $file, string $permitNumber, string $officerId, string $event, bool $supplemental = false): array
     {
         $bytes = file_get_contents($file->getRealPath());
         $size = $bytes === false ? false : @getimagesizefromstring($bytes);
@@ -32,7 +32,9 @@ class ScannerEvidenceService
         imagecopyresampled($output, $source, 0, 0, 0, 0, $width, $height, $size[0], $size[1]);
         imagedestroy($source);
 
-        $stamp = sprintf('%s | %s | %s | %s WITA', $permitNumber, $officerId, $event === 'check_in' ? 'MASUK' : 'KELUAR', now()->format('d-m-Y H:i:s'));
+        $label = $supplemental ? 'FOTO MASUK PELENGKAP' : ($event === 'check_in' ? 'MASUK' : 'KELUAR');
+        $time = ($supplemental ? 'UNGGAH ' : '').now()->format('d-m-Y H:i:s');
+        $stamp = sprintf('%s | %s | %s | %s WITA', $permitNumber, $officerId, $label, $time);
         $barHeight = 34;
         imagefilledrectangle($output, 0, max(0, $height - $barHeight), $width, $height, imagecolorallocatealpha($output, 15, 23, 42, 15));
         imagestring($output, 3, 10, max(6, $height - 23), mb_substr($stamp, 0, 150), imagecolorallocate($output, 255, 255, 255));

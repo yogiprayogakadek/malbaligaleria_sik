@@ -43,6 +43,7 @@ class SecurityReconciliationTest extends TestCase
         $this->markScanned($closed);
         $this->gateEvent($closed, 'check_in', today()->setTime(22, 30));
         $this->gateEvent($closed, 'check_out', today()->setTime(23, 0));
+        $this->gateEvent($closed, 'check_in', today()->addDay()->setTime(14, 0), supplemental: true);
 
         $outside = $this->permit('Di Luar Waktu');
         $this->markScanned($outside);
@@ -109,12 +110,13 @@ class SecurityReconciliationTest extends TestCase
         ]);
     }
 
-    private function gateEvent(LoadingPermit $permit, string $event, mixed $occurredAt): SecurityGateEvent
+    private function gateEvent(LoadingPermit $permit, string $event, mixed $occurredAt, bool $supplemental = false): SecurityGateEvent
     {
         return SecurityGateEvent::query()->create([
             'permit_type' => 'loading',
             'permit_id' => $permit->id,
             'event' => $event,
+            'is_supplemental' => $supplemental,
             'token_hash' => hash('sha256', $permit->barcode_token),
             'occurred_at' => $occurredAt,
         ]);

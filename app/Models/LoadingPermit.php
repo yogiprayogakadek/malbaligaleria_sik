@@ -301,6 +301,13 @@ class LoadingPermit extends Model
         return in_array($this->direction, ['out', 'both'], true);
     }
 
+    public function inboundEvidenceMissing(Collection $events): bool
+    {
+        return $this->direction === 'both' && ! $events->contains(
+            fn (SecurityGateEvent $event): bool => $event->event === 'check_in' && filled($event->evidence_path),
+        );
+    }
+
     public function outboundProgress(?Collection $events = null): ?array
     {
         if (! $this->tracksOutboundQuantity()) {

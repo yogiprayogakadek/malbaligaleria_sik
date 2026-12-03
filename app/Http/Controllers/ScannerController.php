@@ -363,6 +363,8 @@ class ScannerController extends Controller
             ->get();
         $progress = $permit->outboundProgress($events);
         $completed = (bool) ($progress['completed'] ?? false);
+        $inboundEvidenceMissing = $officer !== null && $permit->inboundEvidenceMissing($events);
+        $canAddInboundSupplement = $completed && $inboundEvidenceMissing;
 
         return $this->json($request, [
             'valid' => true,
@@ -370,7 +372,9 @@ class ScannerController extends Controller
             'permit_type' => 'loading',
             'permit_type_label' => 'Loading / Unloading',
             'message' => $completed
-                ? 'Seluruh jumlah barang keluar telah tercatat. Surat hanya dapat dilihat.'
+                ? ($inboundEvidenceMissing
+                    ? 'Seluruh barang keluar telah tercatat. Foto masuk belum tercatat.'
+                    : 'Seluruh jumlah barang keluar telah tercatat. Surat hanya dapat dilihat.')
                 : 'Surat izin valid dan masih berlaku.',
             'permit_number' => $permit->permit_number,
             'tenant_name' => $permit->tenant_name,
@@ -386,10 +390,12 @@ class ScannerController extends Controller
             'expires_at' => $validUntil?->format('d M Y, H:i').' WITA',
             'document_id' => $permit->official_document_id,
             'document_fingerprint' => substr($permit->official_document_sha256, 0, 12),
-            'gate_status' => $events->last()?->event,
+            'gate_status' => $events->last(fn (SecurityGateEvent $event) => ! $event->is_supplemental)?->event,
             'outbound_progress' => $progress,
+            'inbound_evidence_missing' => $inboundEvidenceMissing,
+            'can_add_inbound_supplement' => $canAddInboundSupplement,
             'gate_history' => $officer ? $this->loadingGateHistory($permit, $events) : [],
-            'gate_challenge' => $officer && ! $completed
+            'gate_challenge' => $officer && (! $completed || $canAddInboundSupplement)
                 ? $officerSession->issueChallenge($request, $officer, $permit->barcode_token)
                 : null,
             ...($officer ? [
@@ -417,7 +423,8 @@ class ScannerController extends Controller
             return [
                 'id' => $event->id,
                 'event' => $event->event,
-                'event_label' => $event->event === 'check_in' ? 'Barang masuk' : 'Barang keluar',
+                'event_label' => $event->event_label,
+                'is_supplemental' => $event->is_supplemental ?? false,
                 'item_quantity' => $event->item_quantity,
                 'item_unit' => $event->item_quantity ? $permit->item_unit : null,
                 'security_note' => $event->security_note,

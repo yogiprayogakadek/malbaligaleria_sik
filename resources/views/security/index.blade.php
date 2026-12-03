@@ -109,7 +109,7 @@
     <div class="security-gate-header"><h2>Aktivitas gerbang terbaru</h2><p>Riwayat bukti masuk dan keluar dari scanner.</p></div>
     <div class="security-gate-list">
       @forelse($gateEvents as $event)
-        <article><span class="security-gate-status security-gate-status--{{ $event->event === 'check_in' ? 'in' : 'out' }}">{{ $event->event === 'check_in' ? 'Masuk' : 'Keluar' }}</span><strong>{{ $event->display_reference ?: 'Surat tidak tersedia' }}</strong><time>{{ $event->occurred_at->format('d M Y, H:i') }} WITA</time></article>
+        <article><span class="security-gate-status security-gate-status--{{ $event->event === 'check_in' ? 'in' : 'out' }}">{{ $event->event_label }}</span><strong>{{ $event->display_reference ?: 'Surat tidak tersedia' }}</strong><time>{{ $event->occurred_at->format('d M Y, H:i') }} WITA</time></article>
       @empty
         <div class="security-gate-empty"><strong>Belum ada aktivitas</strong><span>Bukti masuk dan keluar akan tercatat di sini.</span></div>
       @endforelse

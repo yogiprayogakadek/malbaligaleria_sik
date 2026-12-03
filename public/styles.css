@@ -8011,6 +8011,11 @@ body.permit-submit-pending {
 .permit-revoke-panel textarea:focus { border-color: #b53a3a; box-shadow: 0 0 0 3px rgba(181, 58, 58, .12); outline: none; }
 .permit-revoke-panel .btn-tr-reject { width: max-content; min-height: 44px; }
 
+.permit-revoke-panel--tr-loading { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.permit-revoke-panel--tr-loading form { justify-items: start; }
+.permit-revoke-panel--tr-loading form .pf { width: 100%; min-width: 0; }
+.permit-revoke-panel--tr-loading textarea { box-sizing: border-box; max-width: 100%; }
+
 .permit-reissue-panel,
 .official-version-panel { margin-top: 18px; border: 1px solid #cbd9ea; border-radius: 8px; background: #fff; }
 .permit-reissue-panel { display: grid; grid-template-columns: minmax(220px, .7fr) minmax(320px, 1.3fr); gap: 24px; padding: 20px; }

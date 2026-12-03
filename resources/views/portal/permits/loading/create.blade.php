@@ -151,7 +151,7 @@
           </div>
         </div>
 
-        {{-- Arah Loading --}}
+        {{-- Bentuk Perizinan --}}
         <div class="pf" id="pf-direction">
           <label>Bentuk Perizinan <span class="req">*</span></label>
           <div class="pf-radio-group" role="group" aria-labelledby="lbl-direction">

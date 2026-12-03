@@ -141,7 +141,7 @@
           </div>
         </section>
         <div class="evidence-capture" id="evidenceCapture" hidden>
-          <div class="evidence-heading"><strong>Foto bukti loading / unloading</strong><span>Arahkan kamera ke barang atau kendaraan, lalu ambil foto.</span></div>
+          <div class="evidence-heading"><strong id="evidenceHeading">Foto bukti loading / unloading</strong><span id="evidenceHelp">Arahkan kamera ke barang atau kendaraan, lalu ambil foto.</span></div>
           <canvas id="evidenceCanvas" hidden></canvas>
           <input id="evidenceFileInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
           <img id="evidencePreview" alt="Pratinjau foto bukti" hidden>

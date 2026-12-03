@@ -30,11 +30,12 @@ class WhatsappNotificationDispatcher
         $movement = $event->event === 'check_in' ? 'Barang Masuk' : 'Barang Keluar';
         $quantity = $event->item_quantity ? " · Jumlah: {$event->item_quantity} {$permit->item_unit}" : '';
         $note = $event->security_note ? ' · Catatan: '.mb_substr($event->security_note, 0, 180) : '';
+        $timeLabel = $event->is_supplemental ? 'Waktu unggah' : 'Waktu';
         $message = $this->message(
-            "Foto Bukti {$movement}",
+            $event->is_supplemental ? 'Foto Masuk Pelengkap' : "Foto Bukti {$movement}",
             $permit->permit_number,
             $permit->status_label,
-            "Tenant: {$permit->tenant_name} · Petugas: {$officer->name}{$quantity}{$note} · Waktu: ".$event->occurred_at->format('d M Y, H:i').' WITA',
+            "Tenant: {$permit->tenant_name} · Petugas: {$officer->name}{$quantity}{$note} · {$timeLabel}: ".$event->occurred_at->format('d M Y, H:i').' WITA',
             route('tr.loading-evidence.index', ['q' => $permit->permit_number]),
         );
 

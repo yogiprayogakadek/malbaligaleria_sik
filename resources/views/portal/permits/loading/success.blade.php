@@ -8,7 +8,7 @@
   @php
     $details = [
       ['label' => 'Unit Tenant', 'value' => $permit->tenant_name],
-      ['label' => 'Arah Loading', 'value' => $permit->direction_label],
+      ['label' => 'Bentuk Perizinan', 'value' => $permit->direction_label],
       ['label' => 'Periode Izin', 'value' => $permit->start_date->format('d M Y') . ' s.d. ' . $permit->end_date->format('d M Y')],
       ['label' => $permit->movement_time_field_label, 'value' => $permit->movement_time_label],
       ['label' => 'Jumlah Barang', 'value' => $permit->item_count . ' ' . ($permit->item_unit ?? 'pcs')],

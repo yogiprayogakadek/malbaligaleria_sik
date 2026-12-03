@@ -68,7 +68,7 @@
       <dt>Nomor Surat</dt><dd><strong>{{ $permit->permit_number }}</strong></dd>
       <dt>Nama Tenant</dt><dd>{{ $permit->tenant_name }}</dd>
       <dt>Penanggung Jawab (PIC)</dt><dd>{{ $permit->applicant_name }} ({{ $permit->applicant_phone }})</dd>
-      <dt>Arah Loading</dt><dd>{{ $permit->direction_label }}</dd>
+      <dt>Bentuk Perizinan</dt><dd>{{ $permit->direction_label }}</dd>
       <dt>Tanggal Mulai</dt><dd>{{ $permit->start_date->format('d M Y') }}</dd>
       <dt>Tanggal Selesai</dt><dd>{{ $permit->end_date->format('d M Y') }}</dd>
       <dt>{{ $permit->movement_time_field_label }}</dt><dd>{{ $permit->movement_time_label }}</dd>

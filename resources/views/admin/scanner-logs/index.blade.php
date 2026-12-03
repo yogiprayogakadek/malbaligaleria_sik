@@ -85,7 +85,7 @@
             <tr>
               <td><strong>{{ $event->occurred_at->format('d M Y') }}</strong><small>{{ $event->occurred_at->format('H:i:s') }} WITA</small></td>
               <td><strong>{{ $event->securityOfficer?->name ?? 'Tidak tercatat' }}</strong><small>{{ $event->securityOfficer?->officer_id ?? '-' }}</small></td>
-              <td>{{ $event->event === 'check_in' ? 'Masuk' : 'Keluar' }}</td>
+              <td>{{ $event->event_label }}</td>
               <td><code>#{{ $event->permit_id }}</code></td>
               <td>@if($event->evidence_path)<a href="{{ route('admin.scanner-gate-events.evidence', $event) }}" target="_blank" rel="noopener" class="btn-dt-action btn-dt-action--view">Lihat foto</a>@else<span>-</span>@endif</td>
             </tr>

@@ -19,6 +19,7 @@ use App\Models\WorkPermit;
 use App\Notifications\ScannerRiskAlertPush;
 use App\Services\OfficialLetterCodeService;
 use App\Services\PermitPdfService;
+use App\Services\ScannerEvidenceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
@@ -607,6 +608,111 @@ class ScannerTest extends TestCase
 
         $this->assertDatabaseCount('security_gate_events', 0);
         $this->assertSame($filesBefore, Storage::disk('local')->allFiles('scanner/evidence'));
+    }
+
+    public function test_completed_round_trip_accepts_one_inbound_photo_without_reopening_checkout(): void
+    {
+        $permit = $this->createPermit(['direction' => 'both', 'item_count' => 100]);
+        $officer = $this->startOfficerSession();
+        $verifyUrl = route('scanner.verify', ['token' => $permit->barcode_token]);
+        $storeUrl = route('scanner.gate-events.store');
+        $payload = fn ($challenge, $event = 'check_in') => [
+            'token' => $permit->barcode_token,
+            'challenge' => $challenge,
+            'event' => $event,
+            'evidence_photo' => UploadedFile::fake()->image('kejadian-masuk.jpg', 900, 1200),
+        ];
+
+        $this->recordGateEvent($permit, 'check_out', 40)->assertJsonPath('outbound_progress.remaining', 60);
+        $this->recordGateEvent($permit, 'check_out', 60)
+            ->assertJsonPath('outbound_progress.completed', true)
+            ->assertJsonPath('inbound_evidence_missing', true);
+
+        $status = $this->getJson($verifyUrl)->assertOk()
+            ->assertJsonPath('status', 'completed')
+            ->assertJsonPath('can_add_inbound_supplement', true)
+            ->assertJsonPath('outbound_progress.remaining', 0);
+        $this->post($storeUrl, [...$payload($status->json('gate_challenge'), 'check_out'), 'item_quantity' => 1],
+            ['Accept' => 'application/json'])->assertConflict();
+        $challenge = $this->getJson($verifyUrl)->json('gate_challenge');
+        $this->post($storeUrl, $payload($challenge), ['Accept' => 'application/json'])->assertConflict();
+
+        $challenge = $this->getJson($verifyUrl)->json('gate_challenge');
+        $this->post($storeUrl, [...$payload($challenge), 'is_supplemental' => 1], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('gate_event.event_label', 'Foto masuk pelengkap')
+            ->assertJsonPath('gate_event.is_supplemental', true)
+            ->assertJsonPath('gate_event.officer_name', $officer->name)
+            ->assertJsonPath('gate_status', 'check_out')
+            ->assertJsonPath('inbound_evidence_missing', false)
+            ->assertJsonPath('outbound_progress.recorded', 100);
+
+        $this->getJson($verifyUrl)->assertOk()
+            ->assertJsonPath('status', 'completed')
+            ->assertJsonPath('gate_status', 'check_out')
+            ->assertJsonPath('can_add_inbound_supplement', false)
+            ->assertJsonPath('gate_challenge', null)
+            ->assertJsonPath('gate_history.2.event_label', 'Foto masuk pelengkap');
+        $this->assertSame(1, $permit->gateEvents()->where('event', 'check_in')->count());
+    }
+
+    public function test_inbound_photo_is_rechecked_after_storage_when_another_officer_uploads_first(): void
+    {
+        $permit = $this->createPermit(['direction' => 'both', 'item_count' => 1]);
+        $otherOfficer = $this->startOfficerSession();
+        $this->recordGateEvent($permit, 'check_out', 1);
+        $this->startOfficerSession();
+        $challenge = $this->getJson(route('scanner.verify', ['token' => $permit->barcode_token]))
+            ->assertJsonPath('can_add_inbound_supplement', true)->json('gate_challenge');
+        $rejectedPath = 'scanner/evidence/losing-upload.jpg';
+        $this->mock(ScannerEvidenceService::class, function ($mock) use ($permit, $otherOfficer, $rejectedPath): void {
+            $mock->shouldReceive('store')->once()->andReturnUsing(function () use ($permit, $otherOfficer, $rejectedPath): array {
+                $permit->gateEvents()->create([
+                    'permit_type' => 'loading',
+                    'event' => 'check_in',
+                    'is_supplemental' => true,
+                    'evidence_path' => 'scanner/evidence/accepted-upload.jpg',
+                    'security_officer_id' => $otherOfficer->id,
+                    'token_hash' => hash('sha256', $permit->barcode_token),
+                    'occurred_at' => now(),
+                ]);
+                Storage::disk('local')->put($rejectedPath, 'losing upload');
+
+                return ['path' => $rejectedPath, 'sha256' => hash('sha256', 'losing upload')];
+            });
+        });
+
+        $this->post(route('scanner.gate-events.store'), [
+            'token' => $permit->barcode_token, 'challenge' => $challenge,
+            'event' => 'check_in', 'is_supplemental' => 1,
+            'evidence_photo' => UploadedFile::fake()->image('kejadian-masuk.jpg'),
+        ], ['Accept' => 'application/json'])->assertConflict();
+        $this->assertSame(1, $permit->gateEvents()->where('event', 'check_in')->count());
+        Storage::disk('local')->assertMissing($rejectedPath);
+    }
+
+    public function test_supplement_is_unavailable_after_an_existing_photo_expiration_or_revocation(): void
+    {
+        $this->startOfficerSession();
+        $withPhoto = $this->createPermit(['direction' => 'both', 'item_count' => 1]);
+        $this->recordGateEvent($withPhoto, 'check_in');
+        $this->recordGateEvent($withPhoto, 'check_out', 1);
+        $this->getJson(route('scanner.verify', ['token' => $withPhoto->barcode_token]))->assertOk()
+            ->assertJsonPath('can_add_inbound_supplement', false)->assertJsonPath('gate_challenge', null);
+
+        foreach ([['end_date' => today()->subDay()], ['revoked_at' => now()]] as $updates) {
+            $permit = $this->createPermit(['direction' => 'both', 'item_count' => 1]);
+            $this->recordGateEvent($permit, 'check_out', 1);
+            $challenge = $this->getJson(route('scanner.verify', ['token' => $permit->barcode_token]))
+                ->assertJsonPath('can_add_inbound_supplement', true)->json('gate_challenge');
+            $permit->update($updates);
+            $this->post(route('scanner.gate-events.store'), [
+                'token' => $permit->barcode_token, 'challenge' => $challenge,
+                'event' => 'check_in', 'is_supplemental' => 1,
+                'evidence_photo' => UploadedFile::fake()->image('kejadian-masuk.jpg'),
+            ], ['Accept' => 'application/json'])->assertConflict();
+            $this->assertSame(0, $permit->gateEvents()->where('event', 'check_in')->count());
+        }
     }
 
     public function test_outbound_checkout_requires_a_positive_whole_quantity(): void
