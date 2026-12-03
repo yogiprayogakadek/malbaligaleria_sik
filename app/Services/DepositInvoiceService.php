@@ -17,6 +17,8 @@ use Throwable;
 
 class DepositInvoiceService
 {
+    public function __construct(private PermitNumberGenerator $numbers) {}
+
     /**
      * @return array{
      *     deposit_invoice_recipient_name: ?string,
@@ -129,23 +131,23 @@ class DepositInvoiceService
 
     public function issue(WorkPermit $permit): WorkPermit
     {
-        $setting = DepositInvoiceSetting::current()->load('accounts');
         $storedPath = null;
 
         try {
-            if (! $setting->isAutomatic() || $setting->accounts->isEmpty()) {
-                throw new RuntimeException('Penerbitan invoice otomatis belum dikonfigurasi.');
-            }
-            if (! in_array($setting->signature_method, [DepositInvoiceSetting::SIGNATURE_BARCODE, DepositInvoiceSetting::SIGNATURE_UPLOAD], true)
-                || blank($setting->issuer_name)
-                || blank($setting->issuer_title)) {
-                throw new RuntimeException('Identitas penerbit invoice belum dikonfigurasi.');
-            }
-
-            return DB::transaction(function () use ($permit, $setting, &$storedPath): WorkPermit {
+            return DB::transaction(function () use ($permit, &$storedPath): WorkPermit {
+                $setting = DepositInvoiceSetting::lockForIssuance();
                 $locked = WorkPermit::query()->lockForUpdate()->findOrFail($permit->id);
                 if ($locked->deposit_invoice_path) {
                     return $locked;
+                }
+                $setting->load('accounts');
+                if (! $setting->isAutomatic() || $setting->accounts->isEmpty()) {
+                    throw new RuntimeException('Penerbitan invoice otomatis belum dikonfigurasi.');
+                }
+                if (! in_array($setting->signature_method, [DepositInvoiceSetting::SIGNATURE_BARCODE, DepositInvoiceSetting::SIGNATURE_UPLOAD], true)
+                    || blank($setting->issuer_name)
+                    || blank($setting->issuer_title)) {
+                    throw new RuntimeException('Identitas penerbit invoice belum dikonfigurasi.');
                 }
                 if ($locked->status !== 'awaiting_invoice' || ! $locked->deposit_required) {
                     throw new RuntimeException('Permohonan tidak sedang menunggu invoice.');
@@ -175,7 +177,7 @@ class DepositInvoiceService
                     ? $recipientUpdates['deposit_invoice_recipient_address']
                     : $locked->deposit_invoice_recipient_address;
 
-                $number = $locked->deposit_invoice_number ?: $this->nextNumber();
+                $number = $locked->deposit_invoice_number ?: $this->nextNumber($setting, $issuedAt);
                 $dueDate = $locked->start_date->isAfter($issuedAt->copy()->startOfDay())
                     ? $locked->start_date->toDateString()
                     : $issuedAt->toDateString();
@@ -273,22 +275,23 @@ class DepositInvoiceService
         }
     }
 
-    public function registerUpload(WorkPermit $permit, string $path, string $mimeType, ?int $uploaderId): void
+    public function registerUpload(WorkPermit $permit, DepositInvoiceSetting $setting, string $path, string $mimeType, ?int $uploaderId): void
     {
         $hash = hash_file('sha256', Storage::disk('local')->path($path));
         if ($hash === false) {
             throw new RuntimeException('Hash invoice gagal dibuat.');
         }
 
+        $issuedAt = now();
         $permit->update([
             'status' => 'awaiting_payment',
             'deposit_invoice_path' => $path,
             'deposit_invoice_type' => $mimeType,
             'deposit_invoice_uploaded_by' => $uploaderId,
-            'deposit_invoice_uploaded_at' => now(),
-            'deposit_invoice_number' => $permit->deposit_invoice_number ?: $this->nextNumber(),
-            'deposit_invoice_issued_at' => $permit->deposit_invoice_issued_at ?: now(),
-            'deposit_invoice_due_date' => $permit->deposit_invoice_due_date ?: ($permit->start_date->isAfter(now()->startOfDay()) ? $permit->start_date : now())->toDateString(),
+            'deposit_invoice_uploaded_at' => $issuedAt,
+            'deposit_invoice_number' => $permit->deposit_invoice_number ?: $this->nextNumber($setting, $issuedAt),
+            'deposit_invoice_issued_at' => $permit->deposit_invoice_issued_at ?: $issuedAt,
+            'deposit_invoice_due_date' => $permit->deposit_invoice_due_date ?: ($permit->start_date->isAfter($issuedAt->copy()->startOfDay()) ? $permit->start_date : $issuedAt)->toDateString(),
             'deposit_invoice_source' => 'uploaded',
             'deposit_invoice_sha256' => $hash,
         ]);
@@ -306,9 +309,9 @@ class DepositInvoiceService
         abort_unless(is_string($actualHash) && hash_equals($permit->deposit_invoice_sha256, $actualHash), 409, 'Integritas invoice tidak valid.');
     }
 
-    private function nextNumber(): string
+    private function nextNumber(DepositInvoiceSetting $setting, CarbonInterface $issuedAt): string
     {
-        $period = now()->format('Y-m');
+        $period = $issuedAt->format('Y-m');
         $counter = DB::table('permit_number_sequences')
             ->where('permit_type', 'deposit_invoice')
             ->where('period', $period)
@@ -320,8 +323,8 @@ class DepositInvoiceService
                 'permit_type' => 'deposit_invoice',
                 'period' => $period,
                 'current_value' => 0,
-                'created_at' => now(),
-                'updated_at' => now(),
+                'created_at' => $issuedAt,
+                'updated_at' => $issuedAt,
             ]);
             $counter = DB::table('permit_number_sequences')
                 ->where('permit_type', 'deposit_invoice')
@@ -330,13 +333,22 @@ class DepositInvoiceService
                 ->firstOrFail();
         }
 
-        $next = (int) $counter->current_value + 1;
+        $next = (int) $counter->current_value;
+        $pattern = $setting->invoiceNumberPattern();
+        $padding = $setting->invoiceSequencePadding();
+        do {
+            if ($next === PHP_INT_MAX) {
+                throw new RuntimeException('Nomor urut invoice deposit telah mencapai batas.');
+            }
+            $number = $this->numbers->renderPattern($pattern, $padding, ++$next, $issuedAt);
+        } while (WorkPermit::query()->where('deposit_invoice_number', $number)->exists());
+
         DB::table('permit_number_sequences')->where('id', $counter->id)->update([
             'current_value' => $next,
-            'updated_at' => now(),
+            'updated_at' => $issuedAt,
         ]);
 
-        return 'DEP/'.now()->format('Y/m').'/'.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+        return $number;
     }
 
     private function logoDataUri(): string

@@ -23,6 +23,18 @@
       @if($backlogCount > 0)<div class="permit-alert permit-alert--warning"><svg><use href="#i-info"/></svg><span>{{ $backlogCount }} permohonan sedang menunggu invoice. Jika mode otomatis diaktifkan, semuanya dimasukkan ke antrean penerbitan.</span></div>@endif
     </section>
     <section class="admin-panel">
+      <div class="admin-section-heading"><div><h2>Penomoran Invoice</h2><p>Nomor urut dimulai ulang setiap bulan. Perubahan format berlaku untuk nomor baru, baik pada invoice otomatis maupun unggahan Finance.</p></div></div>
+      <div class="admin-form-grid">
+        <label><span>Format nomor</span><select name="numbering_mode">
+          <option value="default" @selected(old('numbering_mode', $setting->numbering_mode) === 'default')>Bawaan (DEP/Tahun/Bulan/Urutan)</option>
+          <option value="custom" @selected(old('numbering_mode', $setting->numbering_mode) === 'custom')>Kustom</option>
+        </select></label>
+        <label><span>Digit minimum nomor urut kustom</span><input name="sequence_padding" type="number" min="1" max="8" step="1" value="{{ old('sequence_padding', $setting->sequence_padding) }}"><small>Contoh dengan 4 digit: 0001.</small></label>
+        <label class="admin-form-span"><span>Pola kustom</span><input name="number_pattern" value="{{ old('number_pattern', $setting->number_pattern ?? 'INV-MBG/{month_roman}/{year}/{sequence}') }}" maxlength="100" spellcheck="false"><small>Gunakan {year}, {month} atau {month_roman}, dan tepat satu {sequence}.</small></label>
+      </div>
+      <p>Contoh format tersimpan <strong>{{ $numberPreview }}</strong></p>
+    </section>
+    <section class="admin-panel">
       <div class="admin-section-heading"><div><h2>Penerbit dan pengesahan</h2><p>Identitas ini dicetak pada invoice otomatis. Pilih tanda tangan gambar atau QR yang memverifikasi keutuhan file invoice.</p></div></div>
       <div class="admin-form-grid deposit-issuer-fields">
         <label><span>Nama penerbit</span><input name="issuer_name" value="{{ old('issuer_name', $setting->issuer_name) }}" maxlength="150" autocomplete="organization" required></label>
@@ -53,7 +65,7 @@
       <template data-deposit-account-template><fieldset class="deposit-account-row" data-deposit-account><legend>Rekening</legend><label><span>Nama bank</span><input name="accounts[__INDEX__][bank_name]" maxlength="100" autocomplete="organization"></label><label><span>Nomor rekening</span><input name="accounts[__INDEX__][account_number]" maxlength="80" inputmode="numeric" autocomplete="off"></label><label><span>Nama pemilik rekening</span><input name="accounts[__INDEX__][account_holder]" maxlength="150" autocomplete="name"></label><button type="button" class="icon-danger-button" data-remove-deposit-account aria-label="Hapus rekening"><svg><use href="#i-trash"/></svg></button></fieldset></template>
     </section>
     <section class="admin-panel">
-      <div class="admin-section-heading"><div><h2>Instruksi dan konfirmasi</h2><p>Nomor invoice menggunakan pola DEP/Tahun/Bulan/Urutan dan direset setiap bulan.</p></div></div>
+      <div class="admin-section-heading"><div><h2>Instruksi dan konfirmasi</h2></div></div>
       <div class="admin-form-grid"><label class="admin-form-span"><span>Instruksi pembayaran <small>(opsional)</small></span><textarea name="payment_instructions" rows="4" maxlength="1000">{{ old('payment_instructions', $setting->payment_instructions) }}</textarea><small>Ditampilkan pada invoice otomatis.</small></label><label><span>Kata sandi admin</span><input type="password" name="current_password" autocomplete="current-password" required></label></div>
       <div class="admin-form-actions"><button type="submit" class="admin-primary-button"><svg><use href="#i-check"/></svg>Simpan pengaturan invoice</button></div>
     </section>

@@ -15,6 +15,14 @@ class DepositInvoiceSetting extends Model
 
     public const SIGNATURE_UPLOAD = 'upload';
 
+    public const NUMBERING_DEFAULT = 'default';
+
+    public const NUMBERING_CUSTOM = 'custom';
+
+    public const DEFAULT_NUMBER_PATTERN = 'DEP/{year}/{month}/{sequence}';
+
+    public const DEFAULT_SEQUENCE_PADDING = 4;
+
     protected $fillable = [
         'mode',
         'issuer_name',
@@ -23,6 +31,9 @@ class DepositInvoiceSetting extends Model
         'signature_path',
         'signature_sha256',
         'payment_instructions',
+        'numbering_mode',
+        'number_pattern',
+        'sequence_padding',
     ];
 
     public static function current(): self
@@ -43,6 +54,31 @@ class DepositInvoiceSetting extends Model
     public function isAutomatic(): bool
     {
         return $this->mode === self::MODE_AUTOMATIC;
+    }
+
+    public static function lockForIssuance(): self
+    {
+        $query = self::query()->whereKey(1);
+        if ($query->getConnection()->getDriverName() === 'sqlite') {
+            // SQLite ignores FOR UPDATE. Acquire its write lock before reading the counter.
+            (clone $query)->toBase()->update(['id' => 1]);
+        }
+
+        return $query->lockForUpdate()->firstOrFail();
+    }
+
+    public function invoiceNumberPattern(): string
+    {
+        return $this->numbering_mode === self::NUMBERING_CUSTOM
+            ? $this->number_pattern
+            : self::DEFAULT_NUMBER_PATTERN;
+    }
+
+    public function invoiceSequencePadding(): int
+    {
+        return $this->numbering_mode === self::NUMBERING_CUSTOM
+            ? $this->sequence_padding
+            : self::DEFAULT_SEQUENCE_PADDING;
     }
 
     public function usesUploadedSignature(): bool

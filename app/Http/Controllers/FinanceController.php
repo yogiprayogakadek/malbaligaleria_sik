@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Contracts\MalwareScanner;
+use App\Models\DepositInvoiceSetting;
 use App\Models\PermitNotification;
 use App\Models\WorkPermit;
 use App\Services\DepositInvoiceService;
@@ -77,6 +78,7 @@ class FinanceController extends Controller
 
         try {
             [$permit, $replaced] = DB::transaction(function () use ($request, $token, $invoice, $path, $assignments, $invoices, &$oldPath): array {
+                $setting = DepositInvoiceSetting::lockForIssuance();
                 $permit = WorkPermit::where('public_token', $token)->lockForUpdate()->firstOrFail();
                 abort_unless(
                     $permit->assigned_division === 'MEP'
@@ -89,7 +91,7 @@ class FinanceController extends Controller
                 $oldPath = $permit->deposit_invoice_path;
                 $from = $permit->status;
                 $replaced = filled($oldPath);
-                $invoices->registerUpload($permit, $path, $invoice->getMimeType(), $request->user()->id);
+                $invoices->registerUpload($permit, $setting, $path, $invoice->getMimeType(), $request->user()->id);
                 $permit->refresh();
                 $permit->statusLogs()->create([
                     'actor_id' => $request->user()->id,
@@ -100,7 +102,7 @@ class FinanceController extends Controller
                 ]);
 
                 return [$permit->fresh(), $replaced];
-            });
+            }, 3);
         } catch (Throwable $exception) {
             Storage::disk('local')->delete($path);
             throw $exception;

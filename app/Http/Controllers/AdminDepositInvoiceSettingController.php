@@ -6,6 +6,7 @@ use App\Contracts\MalwareScanner;
 use App\Jobs\GenerateDepositInvoice;
 use App\Models\DepositInvoiceSetting;
 use App\Models\WorkPermit;
+use App\Services\PermitNumberGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -19,15 +20,18 @@ use Throwable;
 
 class AdminDepositInvoiceSettingController extends Controller
 {
-    public function edit(): View
+    public function edit(PermitNumberGenerator $numbers): View
     {
+        $setting = DepositInvoiceSetting::current()->load('accounts');
+
         return view('admin.settings.deposit-invoices', [
-            'setting' => DepositInvoiceSetting::current()->load('accounts'),
+            'setting' => $setting,
+            'numberPreview' => $numbers->renderPattern($setting->invoiceNumberPattern(), $setting->invoiceSequencePadding(), 1, now()),
             'backlogCount' => WorkPermit::query()->where('status', 'awaiting_invoice')->where('deposit_required', true)->count(),
         ]);
     }
 
-    public function update(Request $request, MalwareScanner $malwareScanner): RedirectResponse
+    public function update(Request $request, MalwareScanner $malwareScanner, PermitNumberGenerator $numbers): RedirectResponse
     {
         $data = $request->validate([
             'mode' => ['required', Rule::in([DepositInvoiceSetting::MODE_MANUAL, DepositInvoiceSetting::MODE_AUTOMATIC])],
@@ -37,12 +41,19 @@ class AdminDepositInvoiceSettingController extends Controller
             'signature_image' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
             'remove_signature' => ['nullable', 'boolean'],
             'payment_instructions' => ['nullable', 'string', 'max:1000'],
+            'numbering_mode' => ['sometimes', 'required', Rule::in([DepositInvoiceSetting::NUMBERING_DEFAULT, DepositInvoiceSetting::NUMBERING_CUSTOM])],
+            'number_pattern' => ['exclude_unless:numbering_mode,custom', 'required', 'string', 'max:100'],
+            'sequence_padding' => ['exclude_unless:numbering_mode,custom', 'required', 'integer', 'min:1', 'max:8'],
             'accounts' => ['nullable', 'array', 'max:10'],
             'accounts.*.bank_name' => ['nullable', 'string', 'max:100'],
             'accounts.*.account_number' => ['nullable', 'string', 'max:80'],
             'accounts.*.account_holder' => ['nullable', 'string', 'max:150'],
             'current_password' => ['required', 'current_password'],
         ], ['current_password.current_password' => 'Kata sandi admin tidak sesuai.']);
+
+        if (($data['numbering_mode'] ?? null) === DepositInvoiceSetting::NUMBERING_CUSTOM) {
+            $numbers->validatePattern('deposit_invoice', $data['number_pattern'], (int) $data['sequence_padding']);
+        }
 
         $accounts = collect($data['accounts'] ?? [])
             ->map(fn (array $account): array => Arr::map($account, fn ($value) => trim((string) $value)))
@@ -108,6 +119,7 @@ class AdminDepositInvoiceSettingController extends Controller
                     'issuer_title' => trim($data['issuer_title']),
                     'signature_method' => $data['signature_method'],
                     'payment_instructions' => trim((string) ($data['payment_instructions'] ?? '')) ?: null,
+                    ...Arr::only($data, ['numbering_mode', 'number_pattern', 'sequence_padding']),
                     ...$signatureUpdate,
                 ]);
                 $setting->accounts()->delete();

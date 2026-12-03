@@ -10,6 +10,8 @@ use App\Models\User;
 use App\Models\WorkPermit;
 use App\Services\DepositInvoiceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Concurrency;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -119,6 +121,160 @@ class DepositInvoiceAutomationTest extends TestCase
             $this->fail('Invoice yang berubah seharusnya ditolak.');
         } catch (HttpException $exception) {
             $this->assertSame(409, $exception->getStatusCode());
+        }
+    }
+
+    public function test_custom_numbering_shares_the_monthly_counter_and_keeps_existing_numbers(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 15)->setTime(12, 0));
+        $setting = DepositInvoiceSetting::current();
+        $setting->update(['mode' => 'automatic']);
+        $account = ['bank_name' => 'Bank A', 'account_number' => '1234567890', 'account_holder' => 'PT Pengelola'];
+        $setting->accounts()->create($account);
+        $invoices = app(DepositInvoiceService::class);
+        $original = $invoices->issue($this->permit());
+        $this->assertSame('DEP/2026/12/0001', $original->deposit_invoice_number);
+
+        $admin = User::factory()->create(['role' => 'admin', 'phone' => '081200008810']);
+        $finance = User::factory()->create(['role' => 'validator', 'division' => 'FIN', 'phone' => '081200008811']);
+        $settingsUrl = route('admin.settings.deposit-invoices.update');
+        $payload = [
+            'mode' => 'automatic',
+            'issuer_name' => 'Mal Bali Galeria',
+            'issuer_title' => 'Property Management',
+            'signature_method' => 'barcode',
+            'accounts' => [$account],
+            'current_password' => 'password',
+        ];
+        $this->actingAs($admin)->put($settingsUrl, [...$payload,
+            'numbering_mode' => 'custom',
+            'number_pattern' => 'INV-MBG/{month_roman}/{year}/{sequence}',
+            'sequence_padding' => 5,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get(route('admin.settings.deposit-invoices.edit'))->assertOk()
+            ->assertSee('Penomoran Invoice')->assertSee('INV-MBG/XII/2026/00001');
+
+        $upload = function (WorkPermit $permit) use ($finance): WorkPermit {
+            $this->actingAs($finance)->post(route('finance.work-permits.invoice', $permit->public_token), [
+                'deposit_invoice' => UploadedFile::fake()->create('invoice.pdf', 80, 'application/pdf'),
+            ])->assertRedirect()->assertSessionHasNoErrors();
+
+            return $permit->fresh();
+        };
+        $manual = $upload($this->permit());
+        $this->assertSame('INV-MBG/XII/2026/00002', $manual->deposit_invoice_number);
+        $this->assertSame('INV-MBG/XII/2026/00003', $invoices->issue($this->permit())->deposit_invoice_number);
+
+        $this->actingAs($admin)->put($settingsUrl, [...$payload, 'numbering_mode' => 'default'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame($manual->deposit_invoice_number, $upload($manual)->deposit_invoice_number);
+        $this->assertSame($original->deposit_invoice_number, $original->fresh()->deposit_invoice_number);
+        $this->assertSame('DEP/2026/12/0004', $upload($this->permit())->deposit_invoice_number);
+
+        $this->travelTo(now()->setDate(2027, 1, 1));
+        $this->assertSame('DEP/2027/01/0001', $upload($this->permit())->deposit_invoice_number);
+        $this->assertDatabaseHas('permit_number_sequences', [
+            'permit_type' => 'deposit_invoice', 'period' => '2026-12', 'current_value' => 4,
+        ]);
+    }
+
+    public function test_admin_cannot_save_invalid_custom_invoice_patterns(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'phone' => '081200008812']);
+        $formUrl = route('admin.settings.deposit-invoices.edit');
+        $payload = [
+            'mode' => 'manual', 'issuer_name' => 'Mal Bali Galeria', 'issuer_title' => 'Finance',
+            'signature_method' => 'barcode', 'current_password' => 'password',
+            'numbering_mode' => 'custom', 'sequence_padding' => 4,
+        ];
+
+        foreach ([
+            'INV/{month}/{sequence}', 'INV/{year}/{sequence}', 'INV/{year}/{month}',
+            'INV/{year}/{month}/{sequence}/{sequence}', 'INV/{year}/{month}/{sequence}/{unknown}',
+            'INV#/{year}/{month}/{sequence}', "INV\n{year}/{month}/{sequence}",
+            str_repeat('A', 34).'/{year}/{month_roman}/{sequence}',
+        ] as $pattern) {
+            $this->actingAs($admin)->from($formUrl)->put(route('admin.settings.deposit-invoices.update'), [
+                ...$payload, 'number_pattern' => $pattern,
+            ])->assertRedirect($formUrl)->assertSessionHasErrors('number_pattern');
+        }
+
+        $this->put(route('admin.settings.deposit-invoices.update'), [
+            ...$payload, 'number_pattern' => 'INV/{year}/{month}/{sequence}', 'sequence_padding' => 9,
+        ])->assertSessionHasErrors('sequence_padding');
+        $this->assertSame('default', DepositInvoiceSetting::current()->numbering_mode);
+    }
+
+    public function test_invoice_numbering_skips_numbers_already_used_by_another_invoice(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 15));
+        $this->permit(['deposit_invoice_number' => 'DEP/2026/12/0001']);
+        $finance = User::factory()->create(['role' => 'validator', 'division' => 'FIN', 'phone' => '081200008813']);
+        $permit = $this->permit();
+
+        $this->actingAs($finance)->post(route('finance.work-permits.invoice', $permit->public_token), [
+            'deposit_invoice' => UploadedFile::fake()->create('invoice.pdf', 80, 'application/pdf'),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame('DEP/2026/12/0002', $permit->fresh()->deposit_invoice_number);
+        $this->assertSame(2, (int) DB::table('permit_number_sequences')
+            ->where('permit_type', 'deposit_invoice')->where('period', '2026-12')->value('current_value'));
+    }
+
+    public function test_concurrent_uploads_allocate_different_invoice_numbers(): void
+    {
+        $databasePath = tempnam(sys_get_temp_dir(), 'sik-invoice-');
+        $this->assertIsString($databasePath);
+        $originalConnection = DB::getDefaultConnection();
+        $schema = DB::select("select sql from sqlite_master where sql is not null and name not like 'sqlite_%' order by rowid");
+        $auditState = (array) DB::table('audit_chain_state')->first();
+        $connection = [...config('database.connections.sqlite'), 'url' => null, 'database' => $databasePath, 'busy_timeout' => 5000];
+        config(['database.connections.invoice_concurrency' => $connection]);
+        DB::setDefaultConnection('invoice_concurrency');
+
+        try {
+            foreach ($schema as $statement) {
+                DB::unprepared($statement->sql);
+            }
+            DB::table('audit_chain_state')->insert($auditState);
+            $setting = DepositInvoiceSetting::current();
+            $setting->update([
+                'numbering_mode' => 'custom',
+                'number_pattern' => 'MBG-{year}-{month}-{sequence}',
+                'sequence_padding' => 4,
+            ]);
+            $permitIds = [$this->permit()->id, $this->permit()->id, $this->permit()->id];
+            $privateRoot = Storage::disk('local')->path('');
+            $path = 'concurrent-invoice.pdf';
+            Storage::disk('local')->put($path, '%PDF-1.4');
+
+            $tasks = [];
+            foreach ($permitIds as $id) {
+                $tasks[] = static function () use ($id, $connection, $privateRoot, $path): string {
+                    config([
+                        'database.default' => 'invoice_concurrency',
+                        'database.connections.invoice_concurrency' => $connection,
+                        'filesystems.disks.local.root' => $privateRoot,
+                    ]);
+
+                    return DB::transaction(static function () use ($id, $path): string {
+                        $lockedSetting = DepositInvoiceSetting::lockForIssuance();
+                        $permit = WorkPermit::query()->lockForUpdate()->findOrFail($id);
+                        app(DepositInvoiceService::class)->registerUpload($permit, $lockedSetting, $path, 'application/pdf', null);
+
+                        return $permit->deposit_invoice_number;
+                    }, 3);
+                };
+            }
+
+            $numbers = Concurrency::driver('process')->run($tasks);
+            $this->assertCount(3, array_unique($numbers));
+            $this->assertSame(['0001', '0002', '0003'], collect($numbers)->map(fn ($number) => substr($number, -4))->sort()->values()->all());
+            $this->assertSame(3, WorkPermit::query()->whereIn('deposit_invoice_number', $numbers)->count());
+        } finally {
+            DB::setDefaultConnection($originalConnection);
+            DB::purge('invoice_concurrency');
+            unlink($databasePath);
         }
     }
 
