@@ -7,6 +7,7 @@ use App\Models\PermitNotification;
 use App\Models\SecurityGateEvent;
 use App\Models\WorkPermit;
 use App\Services\PermitPdfService;
+use App\Services\SensitiveDocumentResponse;
 use App\Support\StaffNotificationWorkspace;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
@@ -14,6 +15,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\View\View;
 
 class SecurityController extends Controller
@@ -70,6 +73,14 @@ class SecurityController extends Controller
             $permit->status_label = $permit->usage_status === 'unavailable'
                 ? 'Kode verifikasi belum tersedia'
                 : self::USAGE_LABELS[$permit->usage_status];
+            $permit->identity_preview_url = $permit->id_doc_path && Storage::disk('local')->exists($permit->id_doc_path)
+                ? URL::temporarySignedRoute('security.permits.identity', now()->addMinutes(3), [
+                    'type' => $permit->permit_type === 'loading' ? 'loading' : 'work',
+                    'permitId' => $permit->id,
+                    'viewer' => $request->user()->id,
+                ])
+                : null;
+            unset($permit->id_doc_path);
         }
 
         $movementToday = SecurityGateEvent::query()->whereDate('occurred_at', $today)
@@ -113,6 +124,7 @@ class SecurityController extends Controller
                 DB::raw('barcode_token as scan_token'),
                 'reviewed_at',
                 'created_at',
+                'id_doc_path',
             ])
             ->selectRaw("CASE WHEN direction IN ('out', 'both')
                 AND (COALESCE(legacy_outbound, 0) = 1 OR COALESCE(outbound_total, 0) >= item_count) THEN 1 ELSE 0 END AS is_completed")
@@ -133,6 +145,7 @@ class SecurityController extends Controller
                 DB::raw('COALESCE(official_scan_token, public_token) as scan_token'),
                 'reviewed_at',
                 'created_at',
+                'id_doc_path',
             ])
             ->selectRaw("CASE WHEN status <> 'approved' THEN 1 ELSE 0 END AS is_completed")
             ->selectRaw('0 AS inbound_photo_missing')
@@ -218,6 +231,18 @@ class SecurityController extends Controller
         abort_unless(in_array($permit->status, self::WORK_LETTER_STATUSES, true), 404);
 
         return $pdf->workPermit($permit);
+    }
+
+    public function viewIdentity(Request $request, string $type, int $permitId, SensitiveDocumentResponse $documents): Response
+    {
+        abort_unless((string) $request->query('viewer') === (string) $request->user()->id, 403);
+
+        $permit = $type === 'loading'
+            ? LoadingPermit::query()->where('status', 'approved')->whereNull('revoked_at')->findOrFail($permitId)
+            : WorkPermit::query()->whereIn('status', self::WORK_LETTER_STATUSES)->whereNull('revoked_at')->findOrFail($permitId);
+        abort_unless($permit->id_doc_path && Storage::disk('local')->exists($permit->id_doc_path), 404);
+
+        return $documents->make($permit->id_doc_path, $request->user(), $permit, 'identity', imageOnly: true);
     }
 
     public function readNotification(Request $request, PermitNotification $notification): RedirectResponse

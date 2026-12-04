@@ -83,7 +83,7 @@ class ScannerPermitDownloadController extends Controller
         $path = $identity->documentPath($permit);
         abort_unless($path, 404);
 
-        return $documents->make($path, $officer, $permit, 'identity');
+        return $documents->make($path, $officer, $permit, 'identity', imageOnly: true);
     }
 
     private function officer(Request $request, ScannerOfficerSession $officerSession): SecurityOfficer

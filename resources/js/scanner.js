@@ -1,5 +1,6 @@
 import jsQR from 'jsqr';
 import '../css/scanner.css';
+import { initializeIdentityPreview } from './identity-preview';
 
 const config = window.scannerConfig ?? {};
 const tokenPattern = /^[A-Za-z0-9]{64}$/;
@@ -56,9 +57,7 @@ const evidenceHelp = document.getElementById('evidenceHelp');
 const downloadOfficialLetterLink = document.getElementById('downloadOfficialLetterLink');
 const downloadOfficialLetterMessage = document.getElementById('downloadOfficialLetterMessage');
 const identityPreviewButton = document.getElementById('identityPreviewButton');
-const identityPreviewDialog = document.getElementById('identityPreviewDialog');
-const identityPreviewImage = document.getElementById('identityPreviewImage');
-const identityPreviewStatus = document.getElementById('identityPreviewStatus');
+const identityPreview = initializeIdentityPreview(document.getElementById('identityPreviewDialog'));
 const identityUnavailable = document.getElementById('identityUnavailable');
 
 let stream = null;
@@ -433,15 +432,8 @@ function configureOfficialLetterDownload(data) {
     downloadOfficialLetterLink.hidden = false;
 }
 
-function clearIdentityImage() {
-    identityPreviewImage.hidden = true;
-    identityPreviewImage.removeAttribute('src');
-    identityPreviewStatus.textContent = '';
-}
-
 function resetIdentityPreview() {
-    if (identityPreviewDialog.open) identityPreviewDialog.close();
-    clearIdentityImage();
+    identityPreview.close();
     identityPreviewButton.hidden = true;
     delete identityPreviewButton.dataset.url;
     identityUnavailable.hidden = true;
@@ -843,24 +835,7 @@ scanAgainButton?.addEventListener('click', () => {
 });
 
 downloadOfficialLetterLink?.addEventListener('click', downloadOfficialLetter);
-identityPreviewButton.addEventListener('click', () => {
-    if (!identityPreviewButton.dataset.url || identityPreviewDialog.open) return;
-    clearIdentityImage();
-    identityPreviewStatus.textContent = 'Memuat dokumen identitas…';
-    identityPreviewDialog.showModal();
-    identityPreviewImage.src = identityPreviewButton.dataset.url;
-});
-identityPreviewImage.addEventListener('load', () => {
-    if (!identityPreviewDialog.open) return;
-    identityPreviewImage.hidden = false;
-    identityPreviewStatus.textContent = '';
-});
-identityPreviewImage.addEventListener('error', () => {
-    if (!identityPreviewDialog.open) return;
-    clearIdentityImage();
-    identityPreviewStatus.textContent = 'Dokumen identitas tidak dapat dibuka. Pindai ulang surat untuk mencoba lagi.';
-});
-identityPreviewDialog.addEventListener('close', clearIdentityImage);
+identityPreviewButton.addEventListener('click', () => identityPreview.open(identityPreviewButton.dataset.url));
 window.addEventListener('pagehide', resetIdentityPreview);
 
 checkInButton?.addEventListener('click', () => recordGateEvent('check_in'));

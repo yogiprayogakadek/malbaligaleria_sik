@@ -1,4 +1,15 @@
 import './bootstrap';
+import { initializeIdentityPreview } from './identity-preview';
+
+const securityIdentityDialog = document.getElementById('identityPreviewDialog');
+if (securityIdentityDialog) {
+    const identityPreview = initializeIdentityPreview(securityIdentityDialog);
+    document.addEventListener('click', event => {
+        const button = event.target.closest('[data-identity-preview-url]');
+        if (button) identityPreview.open(button.dataset.identityPreviewUrl);
+    });
+    window.addEventListener('pagehide', identityPreview.close);
+}
 
 document.querySelectorAll('[data-deposit-invoice-settings]').forEach((root) => {
     const list = root.querySelector('[data-deposit-account-list]');

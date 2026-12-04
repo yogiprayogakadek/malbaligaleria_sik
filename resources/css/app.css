@@ -8,5 +8,6 @@
 @import './layers/02-base.css' layer(base);
 @import './layers/03-shell.css' layer(shell);
 @import './layers/04-components.css' layer(components);
+@import './identity-preview.css' layer(components);
 @import './layers/05-surfaces.css' layer(surfaces);
 @import './layers/06-tenant-journey.css' layer(tenant);

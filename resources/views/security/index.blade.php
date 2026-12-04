@@ -42,6 +42,7 @@
     @if($permits->isEmpty())
       <x-data-table-empty icon="search" title="Surat tidak ditemukan" message="Periksa kata kunci atau ubah jenis izin dan status penggunaan." />
     @else
+      <x-identity-preview />
       <div class="dt-table-responsive">
         <table class="dt-table">
           <thead><tr><th>JENIS</th><th>NOMOR SURAT</th><th>TENANT / KONTRAKTOR</th><th>URAIAN PEKERJAAN / BARANG</th><th>PERIODE</th><th>STATUS</th><th>AKSI</th></tr></thead>

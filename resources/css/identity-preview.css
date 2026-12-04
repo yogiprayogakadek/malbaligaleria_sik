@@ -1,0 +1,32 @@
+.identity-preview-dialog {
+  box-sizing: border-box;
+  width: min(520px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--scanner-border, var(--c-border-md));
+  border-radius: 8px;
+  background: var(--scanner-surface, var(--c-surface));
+  color: var(--scanner-text, var(--c-text-1));
+}
+
+.identity-preview-dialog::backdrop { background: rgba(15, 23, 42, .65); }
+.identity-preview-dialog h2 { margin: 0 0 10px; font-size: 18px; }
+.identity-preview-dialog img {
+  display: block;
+  width: 100%;
+  max-height: max(120px, calc(100dvh - 150px));
+  object-fit: contain;
+}
+.identity-preview-dialog form { margin-top: 12px; }
+.identity-preview-dialog form button { width: 100%; justify-content: center; margin-top: 0; }
+.identity-preview-dialog img[hidden],
+.identity-preview-note:empty { display: none; }
+
+.identity-preview-note {
+  margin: 6px 0 0;
+  color: var(--scanner-muted, var(--c-text-2));
+  font-size: 14px;
+}

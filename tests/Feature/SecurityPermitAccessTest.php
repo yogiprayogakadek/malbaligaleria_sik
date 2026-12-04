@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\LoadingPermit;
 use App\Models\PermitNotification;
 use App\Models\SecurityGateEvent;
@@ -10,8 +11,10 @@ use App\Models\User;
 use App\Models\ValidatorDelegation;
 use App\Models\WorkPermit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -277,6 +280,78 @@ class SecurityPermitAccessTest extends TestCase
 
         $work->update(['status' => 'mep_review']);
         $this->actingAs($security)->get(route('security.permits.work.letter', $work))->assertNotFound();
+    }
+
+    public function test_security_account_can_open_watermarked_identity_for_permits_in_its_list(): void
+    {
+        $security = $this->security();
+        $loading = $this->loadingPermit(['start_date' => today()->addDay(), 'end_date' => today()->addDays(2)]);
+        $work = $this->workPermit(['status' => 'completed']);
+        $event = $this->workPermit([
+            'permit_kind' => 'event', 'id_doc_path' => 'permits/work/id-docs/event.jpg',
+            'start_date' => today()->subDays(2), 'end_date' => today()->subDay(),
+        ]);
+        $withoutDocument = $this->workPermit(['id_doc_path' => null]);
+        $photo = UploadedFile::fake()->image('identity.jpg', 800, 500)->get();
+        foreach ([$loading, $work, $event] as $permit) {
+            Storage::disk('local')->put($permit->id_doc_path, $photo);
+        }
+
+        $page = $this->actingAs($security)->get(route('security.index', ['status' => 'all']))->assertOk()
+            ->assertSee('Lihat KTP/SIM')->assertSee('Dokumen identitas tidak tersedia')
+            ->assertDontSee($loading->id_doc_path, false);
+        $rows = $page->viewData('permits')->getCollection()->keyBy('permit_number');
+        $this->assertNull($rows->get($withoutDocument->permit_number)->identity_preview_url);
+
+        foreach ([[$loading, 'upcoming'], [$work, 'completed'], [$event, 'expired']] as [$permit, $status]) {
+            $row = $rows->get($permit->permit_number);
+            $this->assertSame($status, $row->usage_status);
+            $this->assertNotNull($row->identity_preview_url);
+            $preview = $this->get($row->identity_preview_url)
+                ->assertOk()->assertHeader('X-Document-Watermark', 'applied')->assertHeader('Content-Type', 'image/jpeg');
+            $this->assertNotSame($photo, $preview->getContent());
+            $this->assertStringContainsString('no-store', $preview->headers->get('Cache-Control'));
+            $this->assertDatabaseHas('audit_logs', [
+                'actor_id' => $security->id,
+                'route_name' => 'security.permits.identity',
+                'auditable_type' => $permit::class,
+                'auditable_id' => $permit->id,
+                'event' => 'viewed',
+            ]);
+        }
+    }
+
+    public function test_security_account_identity_url_is_account_bound_and_rechecks_permits_and_files(): void
+    {
+        $security = $this->security();
+        $other = User::factory()->create(['role' => 'validator', 'division' => 'SEC', 'phone' => '081200009906']);
+        $tr = User::factory()->create(['role' => 'validator', 'division' => 'TR', 'phone' => '081200009902']);
+        $permit = $this->workPermit();
+        $photo = UploadedFile::fake()->image('identity.jpg')->get();
+        Storage::disk('local')->put($permit->id_doc_path, $photo);
+
+        $parameters = ['type' => 'work', 'permitId' => $permit->id, 'viewer' => $security->id];
+        $url = URL::temporarySignedRoute('security.permits.identity', now()->addMinutes(3), $parameters);
+        $this->get($url)->assertRedirect(route('login'));
+        $this->actingAs($tr)->get($url)->assertForbidden();
+        $this->actingAs($other)->get($url)->assertForbidden();
+        $this->actingAs($security)->get(route('security.permits.identity', $parameters))->assertForbidden();
+
+        $this->travel(4)->minutes();
+        $this->get($url)->assertForbidden();
+        $this->travelBack();
+        foreach (['mep_review', 'rejected'] as $status) {
+            $permit->update(['status' => $status]);
+            $this->get($url)->assertNotFound();
+        }
+        $permit->update(['status' => 'approved', 'revoked_at' => now()]);
+        $this->get($url)->assertNotFound();
+        $permit->update(['revoked_at' => null]);
+        Storage::disk('local')->delete($permit->id_doc_path);
+        $this->get($url)->assertNotFound();
+        Storage::disk('local')->put($permit->id_doc_path, 'bukan foto');
+        $this->get($url)->assertUnprocessable();
+        $this->assertFalse(AuditLog::query()->where('route_name', 'security.permits.identity')->exists());
     }
 
     private function security(): User

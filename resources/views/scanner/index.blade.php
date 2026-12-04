@@ -173,14 +173,7 @@
     </section>
   </main>
 
-  <dialog class="identity-preview-dialog" id="identityPreviewDialog" aria-labelledby="identityPreviewTitle">
-    <h2 id="identityPreviewTitle">Dokumen identitas pemohon</h2>
-    <p class="identity-preview-note" id="identityPreviewStatus" role="status"></p>
-    <img id="identityPreviewImage" alt="Foto KTP atau SIM pemohon dengan watermark Security" referrerpolicy="no-referrer" hidden>
-    <form method="dialog">
-      <button class="secondary-button" type="submit" autofocus>Tutup</button>
-    </form>
-  </dialog>
+  <x-identity-preview close-class="secondary-button" error-message="Dokumen identitas tidak dapat dibuka. Pindai ulang surat untuk mencoba lagi." />
 
   <script nonce="{{ request()->attributes->get('csp_nonce') }}">
     window.scannerConfig = Object.freeze({

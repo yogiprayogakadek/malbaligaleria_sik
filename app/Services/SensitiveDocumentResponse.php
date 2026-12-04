@@ -20,7 +20,7 @@ class SensitiveDocumentResponse
 {
     private const MAX_IMAGE_PIXELS = 40_000_000;
 
-    public function make(string $path, User|SecurityOfficer $viewer, Model $permit, string $documentKind): Response
+    public function make(string $path, User|SecurityOfficer $viewer, Model $permit, string $documentKind, bool $imageOnly = false): Response
     {
         $absolutePath = Storage::disk('local')->path($path);
         $watermark = $this->watermarkText($viewer);
@@ -30,7 +30,7 @@ class SensitiveDocumentResponse
 
         try {
             $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->file($absolutePath);
-            if ($viewer instanceof SecurityOfficer && ! in_array($mimeType, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            if ($imageOnly && ! in_array($mimeType, ['image/jpeg', 'image/png', 'image/webp'], true)) {
                 throw new RuntimeException('unsupported_identity_image_type');
             }
             $logoWatermark = $this->createLogoWatermark();
@@ -310,7 +310,7 @@ class SensitiveDocumentResponse
             $name,
             $role,
             $viewer->id,
-            now()->format('d/m/y H:i'),
+            now('Asia/Makassar')->format('d/m/y H:i'),
         );
     }
 
