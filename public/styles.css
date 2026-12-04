@@ -8393,18 +8393,17 @@ body.permit-submit-pending {
 
 
 .deposit-recipient-section {
-  display: grid;
-  gap: 14px;
-  margin-bottom: 16px;
-  padding: 16px;
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-md);
-  background: #f8fafc;
+  min-width: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--c-border);
 }
 
-.deposit-recipient-head {
-  display: grid;
-  gap: 4px;
+.deposit-recipient-timing {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
 }
 
 .deposit-recipient-title {

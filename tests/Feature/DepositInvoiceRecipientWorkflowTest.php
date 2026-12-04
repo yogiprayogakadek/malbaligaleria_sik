@@ -36,7 +36,7 @@ class DepositInvoiceRecipientWorkflowTest extends TestCase
         $this->actingAs($mep)->get(route('staff.work-permits.show', $permit->public_token))
             ->assertOk()
             ->assertSee('Tujuan penagihan invoice')
-            ->assertSee('nama penerima dan alamat penagihan dapat dikosongkan terlebih dahulu')
+            ->assertSee('Isi setelah koordinasi selesai')
             ->assertSee('tanpa mencetak alamat')
             ->assertSee('data-deposit-recipient', false);
 
@@ -54,6 +54,25 @@ class DepositInvoiceRecipientWorkflowTest extends TestCase
         $this->assertNull($permit->deposit_invoice_recipient_source);
         $this->assertNull($permit->deposit_invoice_recipient_confirmed_by);
         $this->assertNull($permit->deposit_invoice_recipient_confirmed_at);
+    }
+
+    public function test_billing_recipient_can_only_be_deferred_when_coordination_is_requested(): void
+    {
+        $mep = $this->validator('MEP');
+        $permit = $this->permit(['status' => 'mep_review', 'deposit_required' => null, 'deposit_amount' => null]);
+        $page = route('staff.work-permits.show', $permit->public_token);
+
+        $this->actingAs($mep)->from($page)->post(route('mep.work-permits.deposit', $permit->public_token), [
+            'deposit_required' => '1',
+            'deposit_amount' => '2000000',
+            'coordination_required' => '0',
+            'deposit_invoice_recipient_timing' => 'after_coordination',
+        ])->assertRedirect($page)->assertSessionHasErrors('deposit_invoice_recipient_timing');
+
+        $this->assertSame('mep_review', $permit->fresh()->status);
+        $this->get($page)->assertOk()
+            ->assertSee('data-deposit-recipient-reopen', false)
+            ->assertSee('Tujuan penagihan hanya bisa diisi setelah koordinasi jika koordinasi diperlukan.');
     }
 
     public function test_deposit_without_coordination_and_empty_fields_uses_application_fallback_without_address(): void
@@ -161,7 +180,10 @@ class DepositInvoiceRecipientWorkflowTest extends TestCase
             'coordination_required' => '1',
             'deposit_required' => '1',
             'deposit_amount' => '2000000',
-        ])->assertRedirect();
+            'deposit_invoice_recipient_timing' => 'after_coordination',
+            'deposit_invoice_recipient_name' => 'PT Draft yang Tidak Digunakan',
+            'deposit_invoice_recipient_address' => 'Jl. Draft yang Tidak Digunakan',
+        ])->assertRedirect()->assertSessionHasNoErrors();
 
         $permitEmptyDraft->refresh();
         $this->assertSame('revision_required', $permitEmptyDraft->status);
@@ -169,6 +191,7 @@ class DepositInvoiceRecipientWorkflowTest extends TestCase
         $this->assertNull($permitEmptyDraft->deposit_invoice_recipient_name);
         $this->assertNull($permitEmptyDraft->deposit_invoice_recipient_address);
         $this->assertNull($permitEmptyDraft->deposit_invoice_recipient_confirmed_at);
+        $this->assertNull($permitEmptyDraft->deposit_invoice_path);
 
         $this->actingAs($mep)->get(route('staff.work-permits.show', $permitEmptyDraft->public_token))
             ->assertOk()
@@ -177,6 +200,16 @@ class DepositInvoiceRecipientWorkflowTest extends TestCase
             ->assertSee('Tenant Alpha / Kontraktor Beta')
             ->assertSee('Alamat penagihan tidak tersedia dari form permohonan.')
             ->assertSee('value="application" checked', false);
+
+        $this->post(route('mep.work-permits.coordination.complete', $permitEmptyDraft->public_token), [
+            'deposit_invoice_recipient_mode' => 'custom',
+            'deposit_invoice_recipient_name' => 'PT Hasil Koordinasi',
+            'deposit_invoice_recipient_address' => 'Jl. Hasil Koordinasi No. 2',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $permitEmptyDraft->refresh();
+        $this->assertSame('awaiting_payment', $permitEmptyDraft->status);
+        $this->assertSame('PT Hasil Koordinasi', $permitEmptyDraft->deposit_invoice_recipient_name);
+        $this->assertNotNull($permitEmptyDraft->deposit_invoice_recipient_confirmed_at);
 
         $permitCustomDraft = $this->permit([
             'status' => 'mep_review',

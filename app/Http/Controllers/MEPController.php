@@ -65,12 +65,14 @@ class MEPController extends Controller
         DepositInvoiceService $invoices,
     ): RedirectResponse {
         $requiredInput = $request->boolean('deposit_required');
+        $canDeferRecipient = $requiredInput && $request->boolean('coordination_required');
+        $deferRecipient = $canDeferRecipient && $request->input('deposit_invoice_recipient_timing') === 'after_coordination';
         if ($request->has('deposit_amount')) {
             $request->merge([
                 'deposit_amount' => WorkPermit::normalizeRupiahAmount($request->input('deposit_amount')),
             ]);
         }
-        if ($requiredInput) {
+        if ($requiredInput && ! $deferRecipient) {
             if (is_string($request->input('deposit_invoice_recipient_name'))) {
                 $request->merge([
                     'deposit_invoice_recipient_name' => WorkPermit::normalizeDepositInvoiceRecipientName($request->input('deposit_invoice_recipient_name')),
@@ -87,16 +89,18 @@ class MEPController extends Controller
             'deposit_required' => ['required', 'boolean'],
             'deposit_amount' => [Rule::requiredIf($requiredInput), 'nullable', 'numeric', 'min:1', 'max:999999999999.99'],
             'deposit_notes' => ['nullable', 'string', 'max:1000'],
+            'deposit_invoice_recipient_timing' => ['sometimes', Rule::in($canDeferRecipient ? ['now', 'after_coordination'] : ['now'])],
             'deposit_invoice_recipient_name' => $requiredInput
-                ? ['nullable', 'string', 'max:'.WorkPermit::DEPOSIT_INVOICE_RECIPIENT_NAME_MAX]
+                ? [Rule::excludeIf($deferRecipient), 'nullable', 'string', 'max:'.WorkPermit::DEPOSIT_INVOICE_RECIPIENT_NAME_MAX]
                 : ['nullable'],
             'deposit_invoice_recipient_address' => $requiredInput
-                ? ['nullable', 'string', 'max:'.WorkPermit::DEPOSIT_INVOICE_RECIPIENT_ADDRESS_MAX]
+                ? [Rule::excludeIf($deferRecipient), 'nullable', 'string', 'max:'.WorkPermit::DEPOSIT_INVOICE_RECIPIENT_ADDRESS_MAX]
                 : ['nullable'],
             'has_revision' => ['sometimes', 'boolean'],
             'coordination_required' => ['sometimes', 'boolean'],
             'coordination_notes' => ['nullable', 'string', 'max:500'],
         ], [
+            'deposit_invoice_recipient_timing.in' => 'Tujuan penagihan hanya bisa diisi setelah koordinasi jika koordinasi diperlukan.',
             'deposit_invoice_recipient_name.max' => 'Nama penerima / perusahaan maksimal 200 karakter.',
             'deposit_invoice_recipient_address.max' => 'Alamat penagihan maksimal 500 karakter.',
         ]);

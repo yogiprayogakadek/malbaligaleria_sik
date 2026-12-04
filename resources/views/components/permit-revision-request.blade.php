@@ -14,6 +14,10 @@
     ? old('deposit_required', $permit->deposit_required === null ? null : ($permit->deposit_required ? '1' : '0'))
     : null;
   $defaultRecipientName = $isMepPermit ? $permit->defaultDepositInvoiceRecipientName() : '';
+  $deferRecipient = $coordinationRequired === '1' && old('deposit_invoice_recipient_timing') === 'after_coordination';
+  $reopenRecipient = $depositChoice === '1' && $errors->hasAny([
+    'deposit_invoice_recipient_timing', 'deposit_invoice_recipient_name', 'deposit_invoice_recipient_address',
+  ]);
   $draftRecipientName = $isMepPermit
     ? old(
       'deposit_invoice_recipient_name',
@@ -99,25 +103,43 @@
           <span class="pf-hint">Otomatis diformat ke Rupiah saat mengetik.</span>
           @error('deposit_amount')<span class="pf-error">{{ $message }}</span>@enderror
         </div>
-        <div class="deposit-recipient-section" data-deposit-recipient @if($depositChoice !== '1') hidden @endif>
-          <div class="deposit-recipient-head">
-            <h4 class="deposit-recipient-title">Tujuan penagihan invoice</h4>
-            <p class="deposit-recipient-note">Jika masih diperlukan koordinasi langsung dengan tenant atau kontraktor, nama penerima dan alamat penagihan dapat dikosongkan terlebih dahulu. Setelah koordinasi selesai, lengkapi data tersebut sebelum mengonfirmasi tujuan penagihan.</p>
-            <p class="deposit-recipient-note">Jika data penagihan tetap kosong saat konfirmasi, invoice memakai nama dari permohonan ({{ $defaultRecipientName }}) tanpa mencetak alamat.</p>
-          </div>
-          <div class="pf">
-            <label for="deposit_invoice_recipient_name">Nama penerima / perusahaan <span class="pf-optional">Opsional</span></label>
-            <input id="deposit_invoice_recipient_name" name="deposit_invoice_recipient_name" type="text" maxlength="200" value="{{ $draftRecipientName }}" placeholder="Contoh: PT Nama Perusahaan" @disabled($depositChoice !== '1') aria-describedby="deposit_invoice_recipient_name_hint{{ $errors->has('deposit_invoice_recipient_name') ? ' deposit_invoice_recipient_name_error' : '' }}" @if($errors->has('deposit_invoice_recipient_name')) aria-invalid="true" @endif>
-            <span id="deposit_invoice_recipient_name_hint" class="pf-hint">Kosongkan untuk memakai {{ $defaultRecipientName }}.</span>
-            @error('deposit_invoice_recipient_name')<span id="deposit_invoice_recipient_name_error" class="pf-error">{{ $message }}</span>@enderror
-          </div>
-          <div class="pf">
-            <label for="deposit_invoice_recipient_address">Alamat penagihan <span class="pf-optional">Opsional</span></label>
-            <textarea id="deposit_invoice_recipient_address" name="deposit_invoice_recipient_address" rows="3" maxlength="500" placeholder="Isi alamat penagihan jika perlu dicetak pada invoice" @disabled($depositChoice !== '1') aria-describedby="deposit_invoice_recipient_address_hint{{ $errors->has('deposit_invoice_recipient_address') ? ' deposit_invoice_recipient_address_error' : '' }}" @if($errors->has('deposit_invoice_recipient_address')) aria-invalid="true" @endif>{{ $draftRecipientAddress }}</textarea>
-            <span id="deposit_invoice_recipient_address_hint" class="pf-hint">Dapat menggunakan beberapa baris. Jika kosong, baris alamat tidak dicetak pada invoice.</span>
-            @error('deposit_invoice_recipient_address')<span id="deposit_invoice_recipient_address_error" class="pf-error">{{ $message }}</span>@enderror
-          </div>
+        <div class="revision-picker-summary" data-deposit-recipient-summary @if($depositChoice !== '1') hidden @endif>
+          <span data-deposit-recipient-status aria-live="polite">{{ $deferRecipient ? 'Diisi setelah koordinasi' : 'Diisi sekarang' }}</span>
+          <button type="button" class="btn-secondary" data-deposit-recipient-open aria-haspopup="dialog" aria-controls="depositRecipientPicker">Tujuan penagihan invoice</button>
         </div>
+        <dialog id="depositRecipientPicker" class="revision-picker" data-deposit-recipient aria-labelledby="depositRecipientTitle" @if($reopenRecipient) data-deposit-recipient-reopen @endif>
+          <div class="revision-picker-header">
+            <h4 id="depositRecipientTitle" class="deposit-recipient-title" tabindex="-1">Tujuan penagihan invoice</h4>
+          </div>
+          <div class="deposit-recipient-section">
+            <fieldset class="pf deposit-recipient-timing" @if($coordinationRequired !== '1') hidden @endif>
+              <legend>Kapan data penagihan diisi?</legend>
+              <div class="pf-radio-group">
+                <label class="pf-radio"><input type="radio" name="deposit_invoice_recipient_timing" value="now" @checked(!$deferRecipient) @disabled($depositChoice !== '1')><span>Isi sekarang</span></label>
+                <label class="pf-radio"><input type="radio" name="deposit_invoice_recipient_timing" value="after_coordination" @checked($deferRecipient) @disabled($depositChoice !== '1' || $coordinationRequired !== '1')><span>Isi setelah koordinasi selesai</span></label>
+              </div>
+            </fieldset>
+            @error('deposit_invoice_recipient_timing')<p class="pf-error">{{ $message }}</p>@enderror
+            <p class="deposit-recipient-note" data-deposit-recipient-deferred @unless($deferRecipient) hidden @endunless>Isi nama penerima dan alamat penagihan saat mengonfirmasi hasil koordinasi. Invoice baru bisa diterbitkan setelah tujuan penagihan dikonfirmasi.</p>
+            <div data-deposit-recipient-fields @if($deferRecipient) hidden @endif>
+              <div class="pf">
+                <label for="deposit_invoice_recipient_name">Nama penerima / perusahaan <span class="pf-optional">Opsional</span></label>
+                <input id="deposit_invoice_recipient_name" name="deposit_invoice_recipient_name" type="text" maxlength="200" value="{{ $draftRecipientName }}" placeholder="Contoh: PT Nama Perusahaan" @disabled($depositChoice !== '1' || $deferRecipient) aria-describedby="deposit_invoice_recipient_name_hint{{ $errors->has('deposit_invoice_recipient_name') ? ' deposit_invoice_recipient_name_error' : '' }}" @if($errors->has('deposit_invoice_recipient_name')) aria-invalid="true" @endif>
+                <span id="deposit_invoice_recipient_name_hint" class="pf-hint">Kosongkan untuk memakai {{ $defaultRecipientName }}.</span>
+                @error('deposit_invoice_recipient_name')<span id="deposit_invoice_recipient_name_error" class="pf-error">{{ $message }}</span>@enderror
+              </div>
+              <div class="pf">
+                <label for="deposit_invoice_recipient_address">Alamat penagihan <span class="pf-optional">Opsional</span></label>
+                <textarea id="deposit_invoice_recipient_address" name="deposit_invoice_recipient_address" rows="3" maxlength="500" placeholder="Isi alamat penagihan jika perlu dicetak pada invoice" @disabled($depositChoice !== '1' || $deferRecipient) aria-describedby="deposit_invoice_recipient_address_hint{{ $errors->has('deposit_invoice_recipient_address') ? ' deposit_invoice_recipient_address_error' : '' }}" @if($errors->has('deposit_invoice_recipient_address')) aria-invalid="true" @endif>{{ $draftRecipientAddress }}</textarea>
+                <span id="deposit_invoice_recipient_address_hint" class="pf-hint">Jika alamat dikosongkan, invoice terbit tanpa mencetak alamat.</span>
+                @error('deposit_invoice_recipient_address')<span id="deposit_invoice_recipient_address_error" class="pf-error">{{ $message }}</span>@enderror
+              </div>
+            </div>
+          </div>
+          <div class="revision-picker-footer">
+            <button type="button" class="btn-primary" data-deposit-recipient-close>Selesai</button>
+          </div>
+        </dialog>
         <div class="pf"><label for="deposit_notes">Catatan Management</label><textarea id="deposit_notes" name="deposit_notes" rows="3" maxlength="1000" placeholder="Dasar penetapan deposit atau catatan pemeriksaan">{{ old('deposit_notes', $permit->deposit_notes) }}</textarea></div>
         <span class="pf-hint">Jika deposit diperlukan, invoice tersedia setelah tindak lanjut selesai. Finance memverifikasi pembayaran sebelum Engineering mengambil keputusan akhir.</span>
       </div>
@@ -134,6 +156,7 @@
     document.querySelectorAll('[data-revision-request-form]').forEach(form => {
       const dialog = form.querySelector('#revisionPicker');
       const revisionChoice = form.querySelector('input[name="has_revision"][value="1"]');
+      const noRevisionChoice = form.querySelector('input[name="has_revision"][value="0"]');
       const summary = form.querySelector('[data-revision-summary]');
       const editButton = form.querySelector('[data-revision-open]');
       const count = form.querySelector('[data-revision-count]');
@@ -199,7 +222,17 @@
       });
       coordinationChoices.forEach(choice => choice.addEventListener('change', syncCoordination));
       editButton.addEventListener('click', () => openPicker(editButton));
-      dialog.querySelector('[data-revision-close]').addEventListener('click', () => dialog.close());
+      dialog.querySelector('[data-revision-close]').addEventListener('click', () => {
+        if (form.hasAttribute('data-deposit-decision') && selectedCount() === 0) {
+          noRevisionChoice.checked = true;
+          opener = noRevisionChoice;
+          syncRevision();
+          dialog.close();
+          window.showToast('Belum ada field yang dipilih. Pilihan dikembalikan ke Tidak ada perbaikan.', 'info');
+          return;
+        }
+        dialog.close();
+      });
       dialog.addEventListener('close', () => opener.focus());
 
       form.addEventListener('invalid', event => {
@@ -215,6 +248,70 @@
 
       syncRevision();
       syncCoordination();
+
+      const recipientDialog = form.querySelector('[data-deposit-recipient]');
+      if (recipientDialog) {
+        const requiredChoice = form.querySelector('[name="deposit_required"][value="1"]');
+        const coordinationChoice = form.querySelector('[name="coordination_required"][value="1"]');
+        const amount = form.querySelector('[data-deposit-amount]');
+        const amountInput = amount.querySelector('input');
+        const recipientSummary = form.querySelector('[data-deposit-recipient-summary]');
+        const recipientStatus = form.querySelector('[data-deposit-recipient-status]');
+        const recipientEdit = form.querySelector('[data-deposit-recipient-open]');
+        const nowChoice = recipientDialog.querySelector('[name="deposit_invoice_recipient_timing"][value="now"]');
+        const deferChoice = recipientDialog.querySelector('[name="deposit_invoice_recipient_timing"][value="after_coordination"]');
+        const timing = recipientDialog.querySelector('fieldset');
+        const fields = recipientDialog.querySelector('[data-deposit-recipient-fields]');
+        const deferredHint = recipientDialog.querySelector('[data-deposit-recipient-deferred]');
+        let recipientOpener = recipientEdit;
+
+        const syncDeposit = () => {
+          const required = requiredChoice.checked;
+          const canDefer = required && coordinationChoice.checked;
+          if (!canDefer) nowChoice.checked = true;
+          const deferred = deferChoice.checked;
+          amount.hidden = !required;
+          amountInput.required = required;
+          if (!required) amountInput.value = '';
+          recipientSummary.hidden = !required;
+          recipientStatus.textContent = deferred ? 'Diisi setelah koordinasi' : 'Diisi sekarang';
+          timing.hidden = !canDefer;
+          nowChoice.disabled = !required;
+          deferChoice.disabled = !canDefer;
+          fields.hidden = deferred;
+          deferredHint.hidden = !deferred;
+          fields.querySelectorAll('input, textarea').forEach(input => {
+            input.disabled = !required || deferred;
+          });
+        };
+        const openRecipient = (trigger, focus = recipientDialog.querySelector('h4')) => {
+          if (!recipientDialog.open) {
+            recipientOpener = trigger;
+            recipientDialog.showModal();
+          }
+          focus.focus();
+        };
+
+        form.querySelectorAll('[name="deposit_required"]').forEach(choice => {
+          choice.addEventListener('change', () => {
+            syncDeposit();
+            if (requiredChoice.checked) openRecipient(requiredChoice);
+          });
+        });
+        [...coordinationChoices, nowChoice, deferChoice].forEach(choice => choice.addEventListener('change', syncDeposit));
+        recipientEdit.addEventListener('click', () => openRecipient(recipientEdit));
+        recipientDialog.querySelector('[data-deposit-recipient-close]').addEventListener('click', () => recipientDialog.close());
+        recipientDialog.addEventListener('close', () => recipientOpener.focus());
+        form.addEventListener('invalid', event => {
+          if (recipientDialog.contains(event.target) && !recipientDialog.open && !dialog.open) openRecipient(recipientEdit, event.target);
+        }, true);
+
+        syncDeposit();
+        if (recipientDialog.hasAttribute('data-deposit-recipient-reopen') && !dialog.hasAttribute('data-revision-reopen')) {
+          openRecipient(recipientEdit, recipientDialog.querySelector('[aria-invalid="true"]') || recipientDialog.querySelector('h4'));
+        }
+      }
+
       if (dialog.hasAttribute('data-revision-reopen')) {
         const invalidReason = dialog.querySelector('textarea[aria-invalid="true"]:not(:disabled)');
         openPicker(editButton, invalidReason || dialog.querySelector('h4'));

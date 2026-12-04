@@ -505,35 +505,6 @@
 @push('scripts')
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
 (() => {
-  const depositForm = document.querySelector('[data-deposit-decision]');
-  if (depositForm) {
-    const amount = depositForm.querySelector('[data-deposit-amount]');
-    const amountInput = document.getElementById('deposit_amount');
-    const recipientSection = depositForm.querySelector('[data-deposit-recipient]');
-    const recipientInputs = recipientSection
-      ? [...recipientSection.querySelectorAll('input, textarea')]
-      : [];
-
-    const syncDeposit = () => {
-      const checked = depositForm.querySelector('input[name="deposit_required"]:checked');
-      const required = Boolean(checked && checked.value === '1');
-      if (amount) amount.hidden = !required;
-      if (amountInput) {
-        amountInput.required = required;
-        if (!required) amountInput.value = '';
-      }
-      if (recipientSection) recipientSection.hidden = !required;
-      recipientInputs.forEach(field => {
-        field.disabled = !required;
-      });
-    };
-
-    depositForm.querySelectorAll('input[name="deposit_required"]').forEach(input => {
-      input.addEventListener('change', syncDeposit);
-    });
-    syncDeposit();
-  }
-
   const root = document.querySelector('[data-coordination-recipient-root]');
   if (!root) return;
 
