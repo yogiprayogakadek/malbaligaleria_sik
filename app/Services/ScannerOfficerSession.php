@@ -41,6 +41,7 @@ class ScannerOfficerSession
             'scanner_officer_id' => $officer->id,
             'scanner_officer_authenticated_at' => now()->timestamp,
             'scanner_officer_pin_signature' => hash_hmac('sha256', $officer->pin_hash, (string) config('app.key')),
+            'scanner_officer_shift_key' => Str::random(64),
         ]);
         $officer->forceFill(['last_authenticated_at' => now()])->save();
     }
@@ -49,6 +50,16 @@ class ScannerOfficerSession
     {
         $this->forget($request);
         $request->session()->migrate(true);
+    }
+
+    public function shiftSignature(Request $request, bool $initialize = false): ?string
+    {
+        $session = $request->session();
+        $key = $initialize
+            ? $session->remember('scanner_officer_shift_key', fn () => Str::random(64))
+            : $session->get('scanner_officer_shift_key');
+
+        return is_string($key) ? hash('sha256', $key) : null;
     }
 
     public function issueChallenge(Request $request, SecurityOfficer $officer, string $token): string
@@ -81,6 +92,7 @@ class ScannerOfficerSession
             'scanner_officer_id',
             'scanner_officer_authenticated_at',
             'scanner_officer_pin_signature',
+            'scanner_officer_shift_key',
             'scanner_gate_challenge',
         ]);
     }

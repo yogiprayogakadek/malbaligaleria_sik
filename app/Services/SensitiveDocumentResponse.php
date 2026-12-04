@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AuditLog;
+use App\Models\SecurityOfficer;
 use App\Models\User;
 use App\Support\WatermarkedPdf;
 use Illuminate\Database\Eloquent\Model;
@@ -19,16 +20,19 @@ class SensitiveDocumentResponse
 {
     private const MAX_IMAGE_PIXELS = 40_000_000;
 
-    public function make(string $path, User $viewer, Model $permit, string $documentKind): Response
+    public function make(string $path, User|SecurityOfficer $viewer, Model $permit, string $documentKind): Response
     {
         $absolutePath = Storage::disk('local')->path($path);
-        $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->file($absolutePath);
         $watermark = $this->watermarkText($viewer);
         $logoWatermark = null;
         $watermarkApplied = true;
         $watermarkFallback = null;
 
         try {
+            $mimeType = (new \finfo(FILEINFO_MIME_TYPE))->file($absolutePath);
+            if ($viewer instanceof SecurityOfficer && ! in_array($mimeType, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+                throw new RuntimeException('unsupported_identity_image_type');
+            }
             $logoWatermark = $this->createLogoWatermark();
             [$content, $responseMime, $extension] = match ($mimeType) {
                 'application/pdf' => $this->resolvePdfContent($absolutePath, $watermark, $logoWatermark, $watermarkApplied, $watermarkFallback),
@@ -39,7 +43,7 @@ class SensitiveDocumentResponse
             };
         } catch (Throwable $exception) {
             Log::warning('Dokumen sensitif gagal diberi watermark.', [
-                'viewer_id' => $viewer->id,
+                $viewer instanceof User ? 'viewer_id' : 'security_officer_id' => $viewer->id,
                 'permit_type' => class_basename($permit),
                 'permit_id' => $permit->getKey(),
                 'document_kind' => $documentKind,
@@ -290,9 +294,13 @@ class SensitiveDocumentResponse
         return $rotated;
     }
 
-    private function watermarkText(User $viewer): string
+    private function watermarkText(User|SecurityOfficer $viewer): string
     {
         $name = Str::upper(Str::limit(Str::ascii($viewer->name), 24, ''));
+        if ($viewer instanceof SecurityOfficer) {
+            return sprintf('MBG | %s | SECURITY %s | %s WITA', $name, Str::ascii($viewer->officer_id), now('Asia/Makassar')->format('d/m/y H:i'));
+        }
+
         $role = $viewer->isValidator()
             ? 'VALIDATOR '.Str::upper((string) $viewer->division)
             : Str::upper($viewer->role);
@@ -307,7 +315,7 @@ class SensitiveDocumentResponse
     }
 
     private function recordAccess(
-        User $viewer,
+        User|SecurityOfficer $viewer,
         Model $permit,
         string $documentKind,
         bool $watermarkApplied = true,
@@ -317,12 +325,16 @@ class SensitiveDocumentResponse
             'document_kind' => $documentKind,
             'watermark_applied' => $watermarkApplied,
         ];
+        if ($viewer instanceof SecurityOfficer) {
+            $newValues['security_officer_id'] = $viewer->id;
+            $newValues['officer_id'] = $viewer->officer_id;
+        }
         if ($watermarkFallback !== null) {
             $newValues['watermark_fallback'] = $watermarkFallback;
         }
 
         AuditLog::query()->create([
-            'actor_id' => $viewer->id,
+            'actor_id' => $viewer instanceof User ? $viewer->id : null,
             'event' => 'viewed',
             'auditable_type' => $permit::class,
             'auditable_id' => $permit->getKey(),

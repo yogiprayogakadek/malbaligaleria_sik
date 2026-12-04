@@ -309,6 +309,98 @@ class ScannerTest extends TestCase
         $this->get($signedUrl)->assertForbidden();
     }
 
+    public function test_scanner_identity_previews_are_watermarked_for_the_active_shift(): void
+    {
+        $loading = $this->createPermit();
+        $work = $this->createWorkPermit(['official_scan_token' => Str::random(64)]);
+        app(PermitPdfService::class)->sealLoadingPermit($loading);
+        app(PermitPdfService::class)->sealWorkPermit($work);
+        $photo = UploadedFile::fake()->image('identitas.jpg', 800, 500)->get();
+        Storage::disk('local')->put($loading->id_doc_path, $photo);
+        Storage::disk('local')->put($work->id_doc_path, $photo);
+
+        $publicQr = route('scanner.verify', ['token' => $loading->barcode_token]);
+        $this->getJson($publicQr)->assertOk()->assertJsonMissingPath('identity_preview_url');
+        $officer = $this->startOfficerSession();
+
+        foreach ([[$loading, $loading->barcode_token], [$work, $work->official_scan_token]] as [$permit, $token]) {
+            $fromQr = $this->getJson(route('scanner.verify', ['token' => $token]))
+                ->assertOk()->assertJsonStructure(['identity_preview_url'])->assertDontSee($permit->id_doc_path, false);
+            $fromCode = $this->getJson(route('scanner.verify', ['letter_code' => $permit->formatted_letter_code]))
+                ->assertOk()->assertJsonStructure(['identity_preview_url'])->assertDontSee($permit->id_doc_path, false);
+
+            foreach ([$fromQr, $fromCode] as $verification) {
+                $preview = $this->get($verification->json('identity_preview_url'))
+                    ->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('X-Document-Watermark', 'applied');
+                $this->assertNotSame($photo, $preview->getContent());
+                $this->assertStringContainsString('no-store', $preview->headers->get('Cache-Control'));
+            }
+
+            $audit = AuditLog::query()->where('route_name', 'scanner.permits.identity')
+                ->where('auditable_type', $permit::class)->where('auditable_id', $permit->id)->latest('id')->firstOrFail();
+            $this->assertNull($audit->actor_id);
+            $this->assertSame($officer->id, $audit->new_values['security_officer_id']);
+            $this->assertSame($officer->officer_id, $audit->new_values['officer_id']);
+            $this->assertSame('identity', $audit->new_values['document_kind']);
+            $this->assertSame('viewed', $audit->event);
+        }
+    }
+
+    public function test_scanner_identity_preview_requires_a_signature_and_the_same_live_shift(): void
+    {
+        $permit = $this->createPermit();
+        Storage::disk('local')->put($permit->id_doc_path, UploadedFile::fake()->image('identitas.jpg')->get());
+        $qrUrl = route('scanner.verify', ['token' => $permit->barcode_token]);
+        $this->startOfficerSession();
+        $url = $this->getJson($qrUrl)->assertOk()->json('identity_preview_url');
+        $this->get(route('scanner.permits.identity', ['type' => 'loading', 'permitId' => $permit->id]))->assertForbidden();
+
+        $this->delete(route('scanner.officer-session.destroy'))->assertRedirect();
+        $this->get($url)->assertUnauthorized();
+        $this->startOfficerSession();
+        $this->get($url)->assertForbidden();
+
+        $newUrl = $this->getJson($qrUrl)->assertOk()->json('identity_preview_url');
+        $this->travel(4)->minutes();
+        $this->get($newUrl)->assertForbidden();
+        $this->travelBack();
+        $this->withSession(['scanner_officer_authenticated_at' => now()->subHours(13)->timestamp])
+            ->get($newUrl)->assertUnauthorized();
+    }
+
+    public function test_scanner_identity_preview_rechecks_file_and_permit_availability(): void
+    {
+        $permit = $this->createPermit(['direction' => 'both']);
+        $qrUrl = route('scanner.verify', ['token' => $permit->barcode_token]);
+        $photo = UploadedFile::fake()->image('identitas.jpg')->get();
+        $this->startOfficerSession();
+        $this->getJson($qrUrl)->assertOk()->assertJsonStructure(['identity_preview_url'])->assertJsonPath('identity_preview_url', null);
+
+        Storage::disk('local')->put($permit->id_doc_path, $photo);
+        $url = $this->getJson($qrUrl)->assertOk()->json('identity_preview_url');
+        Storage::disk('local')->delete($permit->id_doc_path);
+        $this->get($url)->assertNotFound();
+        Storage::disk('local')->put($permit->id_doc_path, 'bukan foto identitas');
+        $this->get($url)->assertUnprocessable();
+        Storage::disk('local')->put($permit->id_doc_path, $photo);
+
+        $permit->update(['revoked_at' => now()]);
+        $this->get($url)->assertStatus(410);
+        $permit->update(['revoked_at' => null]);
+        $this->recordGateEvent($permit, 'check_out', 1);
+        $this->get($url)->assertStatus(410);
+        $this->getJson($qrUrl)->assertOk()->assertJsonPath('can_add_inbound_supplement', true)
+            ->assertJsonMissingPath('identity_preview_url');
+
+        $upcoming = $this->createWorkPermit(['start_date' => today()->addDay()]);
+        $this->getJson(route('scanner.verify', ['token' => $upcoming->public_token]))
+            ->assertOk()->assertJsonMissingPath('identity_preview_url');
+
+        $event = $this->createWorkPermit(['permit_kind' => 'event', 'assigned_division' => 'EP', 'id_doc_path' => null]);
+        $this->getJson(route('scanner.verify', ['token' => $event->public_token]))
+            ->assertOk()->assertJsonStructure(['identity_preview_url'])->assertJsonPath('identity_preview_url', null);
+    }
+
     public function test_scanner_download_rechecks_permit_state_and_document_integrity(): void
     {
         $permit = $this->createPermit();

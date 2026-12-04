@@ -55,6 +55,11 @@ const evidenceHeading = document.getElementById('evidenceHeading');
 const evidenceHelp = document.getElementById('evidenceHelp');
 const downloadOfficialLetterLink = document.getElementById('downloadOfficialLetterLink');
 const downloadOfficialLetterMessage = document.getElementById('downloadOfficialLetterMessage');
+const identityPreviewButton = document.getElementById('identityPreviewButton');
+const identityPreviewDialog = document.getElementById('identityPreviewDialog');
+const identityPreviewImage = document.getElementById('identityPreviewImage');
+const identityPreviewStatus = document.getElementById('identityPreviewStatus');
+const identityUnavailable = document.getElementById('identityUnavailable');
 
 let stream = null;
 let videoTrack = null;
@@ -407,6 +412,7 @@ function showLoading() {
     resultPanel.hidden = false;
     scanAgainButton.hidden = true;
     resetOfficialLetterDownload();
+    resetIdentityPreview();
     createStatus('loading', 'Memverifikasi surat', 'Mencocokkan identitas surat dengan data permohonan.');
     resultFields.replaceChildren();
 }
@@ -425,6 +431,20 @@ function configureOfficialLetterDownload(data) {
     if (!data.valid || !data.official_letter_download_url || !downloadOfficialLetterLink) return;
     downloadOfficialLetterLink.href = data.official_letter_download_url;
     downloadOfficialLetterLink.hidden = false;
+}
+
+function clearIdentityImage() {
+    identityPreviewImage.hidden = true;
+    identityPreviewImage.removeAttribute('src');
+    identityPreviewStatus.textContent = '';
+}
+
+function resetIdentityPreview() {
+    if (identityPreviewDialog.open) identityPreviewDialog.close();
+    clearIdentityImage();
+    identityPreviewButton.hidden = true;
+    delete identityPreviewButton.dataset.url;
+    identityUnavailable.hidden = true;
 }
 
 function showResult(data) {
@@ -475,6 +495,15 @@ function showResult(data) {
     currentPermitData = data;
     renderGateHistory(data.gate_history);
     configureOfficialLetterDownload(data);
+    resetIdentityPreview();
+    if (isValid && data.status === 'active') {
+        if (data.identity_preview_url) {
+            identityPreviewButton.dataset.url = data.identity_preview_url;
+            identityPreviewButton.hidden = false;
+        } else if (data.identity_preview_url === null) {
+            identityUnavailable.hidden = false;
+        }
+    }
 
     resetEvidence();
     currentGateChallenge = data.gate_challenge ?? null;
@@ -803,6 +832,7 @@ scanAgainButton?.addEventListener('click', () => {
     currentPermitData = null;
     currentVerification = null;
     resetOfficialLetterDownload();
+    resetIdentityPreview();
     if (stream) {
         resumeScanning();
     } else {
@@ -813,6 +843,25 @@ scanAgainButton?.addEventListener('click', () => {
 });
 
 downloadOfficialLetterLink?.addEventListener('click', downloadOfficialLetter);
+identityPreviewButton.addEventListener('click', () => {
+    if (!identityPreviewButton.dataset.url || identityPreviewDialog.open) return;
+    clearIdentityImage();
+    identityPreviewStatus.textContent = 'Memuat dokumen identitas…';
+    identityPreviewDialog.showModal();
+    identityPreviewImage.src = identityPreviewButton.dataset.url;
+});
+identityPreviewImage.addEventListener('load', () => {
+    if (!identityPreviewDialog.open) return;
+    identityPreviewImage.hidden = false;
+    identityPreviewStatus.textContent = '';
+});
+identityPreviewImage.addEventListener('error', () => {
+    if (!identityPreviewDialog.open) return;
+    clearIdentityImage();
+    identityPreviewStatus.textContent = 'Dokumen identitas tidak dapat dibuka. Pindai ulang surat untuk mencoba lagi.';
+});
+identityPreviewDialog.addEventListener('close', clearIdentityImage);
+window.addEventListener('pagehide', resetIdentityPreview);
 
 checkInButton?.addEventListener('click', () => recordGateEvent('check_in'));
 checkOutButton?.addEventListener('click', () => recordGateEvent('check_out'));

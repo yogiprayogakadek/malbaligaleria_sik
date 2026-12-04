@@ -120,6 +120,8 @@
       <div class="result-panel" id="resultPanel" hidden>
         <div class="result-status" id="resultStatus" role="status" aria-live="polite"></div>
         <dl class="result-fields" id="resultFields"></dl>
+        <button class="secondary-button" id="identityPreviewButton" type="button" aria-haspopup="dialog" aria-controls="identityPreviewDialog" hidden>Lihat KTP/SIM</button>
+        <p class="identity-preview-note" id="identityUnavailable" hidden>Dokumen identitas tidak tersedia.</p>
         <section class="gate-history" id="gateHistory" aria-labelledby="gateHistoryTitle" hidden>
           <div class="gate-history-heading">
             <div><strong id="gateHistoryTitle">Riwayat bukti</strong><span>Foto dan catatan aktivitas sebelumnya.</span></div>
@@ -170,6 +172,15 @@
       <footer class="scanner-credit">&copy; {{ now()->year }} Mal Bali Galeria &middot; Dikembangkan oleh Yogi Prayoga</footer>
     </section>
   </main>
+
+  <dialog class="identity-preview-dialog" id="identityPreviewDialog" aria-labelledby="identityPreviewTitle">
+    <h2 id="identityPreviewTitle">Dokumen identitas pemohon</h2>
+    <p class="identity-preview-note" id="identityPreviewStatus" role="status"></p>
+    <img id="identityPreviewImage" alt="Foto KTP atau SIM pemohon dengan watermark Security" referrerpolicy="no-referrer" hidden>
+    <form method="dialog">
+      <button class="secondary-button" type="submit" autofocus>Tutup</button>
+    </form>
+  </dialog>
 
   <script nonce="{{ request()->attributes->get('csp_nonce') }}">
     window.scannerConfig = Object.freeze({

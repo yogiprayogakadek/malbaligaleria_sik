@@ -13,6 +13,7 @@ use App\Models\WorkPermit;
 use App\Services\PermitPdfService;
 use App\Services\ScannerAbuseMonitor;
 use App\Services\ScannerOfficerSession;
+use App\Services\ScannerPermitIdentity;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -264,6 +265,7 @@ class ScannerController extends Controller
             'document_fingerprint' => substr($workPermit->official_document_sha256, 0, 12),
             'gate_status' => $this->gateStatus($workPermit->isEventPermit() ? 'event' : 'work', $workPermit->id),
             ...($officer ? [
+                ...app(ScannerPermitIdentity::class)->result($request, $workPermit),
                 'official_letter_download_url' => URL::temporarySignedRoute(
                     'scanner.permits.work.letter',
                     now()->addMinutes(5),
@@ -408,6 +410,7 @@ class ScannerController extends Controller
                 ? $officerSession->issueChallenge($request, $officer, $permit->barcode_token)
                 : null,
             ...($officer ? [
+                ...app(ScannerPermitIdentity::class)->result($request, $permit, $completed),
                 'official_letter_download_url' => URL::temporarySignedRoute(
                     'scanner.permits.loading.letter',
                     now()->addMinutes(5),

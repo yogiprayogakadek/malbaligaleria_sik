@@ -445,6 +445,32 @@ svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: 
 .download-letter-link[hidden] { display: none; }
 .download-letter-link[aria-busy='true'] { cursor: wait; opacity: .72; }
 .download-letter-message { display: block; min-height: 20px; margin-top: 6px; color: var(--scanner-muted); font-size: 13px; line-height: 1.4; }
+
+#identityPreviewButton[hidden],
+.identity-preview-dialog img[hidden] { display: none; }
+
+.identity-preview-dialog {
+  width: min(520px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--scanner-border);
+  border-radius: 8px;
+  background: var(--scanner-surface);
+  color: var(--scanner-text);
+}
+.identity-preview-dialog::backdrop { background: rgba(15, 23, 42, .65); }
+.identity-preview-dialog h2 { margin: 0 0 10px; font-size: 18px; }
+.identity-preview-dialog img {
+  display: block;
+  width: 100%;
+  max-height: max(120px, calc(100dvh - 150px));
+  object-fit: contain;
+}
+.identity-preview-note { margin: 10px 0 0; color: var(--scanner-muted); font-size: 14px; }
+.identity-preview-note:empty { display: none; }
+
 .scanner-dock .scanner-credit { margin-top: 10px; }
 
 .camera-unavailable #cameraFeed,

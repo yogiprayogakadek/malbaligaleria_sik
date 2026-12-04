@@ -9,6 +9,8 @@ use App\Models\SecurityOfficer;
 use App\Models\WorkPermit;
 use App\Services\PermitPdfService;
 use App\Services\ScannerOfficerSession;
+use App\Services\ScannerPermitIdentity;
+use App\Services\SensitiveDocumentResponse;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -63,6 +65,25 @@ class ScannerPermitDownloadController extends Controller
         $this->recordDownload($request, $permit, $officer, $permit->isEventPermit() ? 'event' : 'work');
 
         return $response;
+    }
+
+    public function identity(
+        Request $request,
+        string $type,
+        int $permitId,
+        ScannerOfficerSession $officerSession,
+        ScannerPermitIdentity $identity,
+        SensitiveDocumentResponse $documents,
+    ): Response {
+        $officer = $this->officer($request, $officerSession);
+        abort_unless($identity->matchesShift($request), 403);
+
+        $permit = $type === 'loading' ? LoadingPermit::findOrFail($permitId) : WorkPermit::findOrFail($permitId);
+        abort_unless($identity->isAvailableForPermit($permit), 410);
+        $path = $identity->documentPath($permit);
+        abort_unless($path, 404);
+
+        return $documents->make($path, $officer, $permit, 'identity');
     }
 
     private function officer(Request $request, ScannerOfficerSession $officerSession): SecurityOfficer

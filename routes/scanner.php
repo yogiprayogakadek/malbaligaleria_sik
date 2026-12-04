@@ -22,6 +22,11 @@ Route::get('/scanner/permits/loading/{permit}/letter', [ScannerPermitDownloadCon
 Route::get('/scanner/permits/work/{permit}/letter', [ScannerPermitDownloadController::class, 'work'])
     ->middleware(['signed', 'throttle:20,1'])
     ->name('scanner.permits.work.letter');
+Route::get('/scanner/permits/{type}/{permitId}/identity', [ScannerPermitDownloadController::class, 'identity'])
+    ->whereIn('type', ['loading', 'work'])
+    ->whereNumber('permitId')
+    ->middleware(['signed', 'throttle:20,1'])
+    ->name('scanner.permits.identity');
 Route::post('/scanner/officer-session', [ScannerOfficerSessionController::class, 'store'])
     ->middleware('throttle:8,1')
     ->name('scanner.officer-session.store');
