@@ -113,7 +113,10 @@ class DepositInvoiceRecipientWorkflowTest extends TestCase
     {
         $this->enableAutomaticInvoices();
         $mep = $this->validator('MEP');
-        $permit = $this->permit(['status' => 'mep_review', 'deposit_required' => null, 'deposit_amount' => null]);
+        $permit = $this->permit([
+            'status' => 'mep_review', 'deposit_required' => null, 'deposit_amount' => null,
+            'other_work_type' => 'rooftop', 'rooftop_network_type' => 'ac_cleaning',
+        ]);
 
         $this->actingAs($mep)->post(route('mep.work-permits.deposit', $permit->public_token), [
             'deposit_required' => '1',
@@ -136,6 +139,8 @@ class DepositInvoiceRecipientWorkflowTest extends TestCase
         $this->assertStringContainsString('Alamat penagihan', $html);
         $this->assertStringContainsString('Jl. Bypass Ngurah Rai No. 88', $html);
         $this->assertStringContainsString('Kuta, Badung, Bali', $html);
+        $this->assertStringContainsString('Rincian Pekerjaan', $html);
+        $this->assertStringContainsString('Maintenance AC', $html);
     }
 
     public function test_partial_custom_input_uses_fallback_for_the_other_field(): void
@@ -523,7 +528,7 @@ class DepositInvoiceRecipientWorkflowTest extends TestCase
         }
     }
 
-    public function test_deposit_and_refund_amounts_accept_formatted_rupiah_input_and_reject_invalid_strings(): void
+    public function test_deposit_amount_accepts_formatted_rupiah_input_and_rejects_invalid_strings(): void
     {
         $mep = $this->validator('MEP');
         $permit = $this->permit(['status' => 'mep_review', 'deposit_required' => null, 'deposit_amount' => null]);
@@ -547,20 +552,6 @@ class DepositInvoiceRecipientWorkflowTest extends TestCase
         $this->assertSame('awaiting_invoice', $permit->status);
         $this->assertSame('5250000.00', $permit->deposit_amount);
 
-        $refundPermit = $this->permit([
-            'status' => 'refund_processing',
-            'deposit_required' => true,
-            'deposit_amount' => 5250000,
-            'payment_verified_at' => now(),
-        ]);
-        $this->actingAs($this->validator('FIN'))->post(route('finance.work-permits.refund.finish', $refundPermit->public_token), [
-            'refund_amount' => 'Rp 2.500.000',
-            'refund_proof' => UploadedFile::fake()->create('refund.pdf', 80, 'application/pdf'),
-        ])->assertRedirect();
-
-        $refundPermit->refresh();
-        $this->assertSame('refunded', $refundPermit->status);
-        $this->assertSame('2500000.00', $refundPermit->refund_amount);
         $this->assertSame('Rp 5.250.000', WorkPermit::formatRupiahInput('5250000.00'));
     }
 

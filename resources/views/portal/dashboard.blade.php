@@ -26,7 +26,7 @@
             <svg width="22" height="22"><use href="#i-box"/></svg>
           </span>
           <div class="portal-service-body">
-            <h3>Loading &amp; Unloading Barang</h3>
+            <h3>Loading/Unloading (SILU)</h3>
             <p>Pengajuan keluar atau masuk barang, material, dan logistik toko melalui area loading dock.</p>
             <div class="portal-service-meta">
               <span class="portal-service-chip">Durasi: maks. 3 hari</span>
@@ -58,7 +58,7 @@
             <svg width="22" height="22"><use href="#i-calendar"/></svg>
           </span>
           <div class="portal-service-body">
-            <h3>Surat Izin Event</h3>
+            <h3>Surat Izin Event (SIE)</h3>
             <p>Kegiatan pameran tenant, Event Organizer, instalasi dekorasi, dan aktivitas promosi di area mal.</p>
             <div class="portal-service-meta">
               <span class="portal-service-chip">Durasi: maks. 7 hari</span>

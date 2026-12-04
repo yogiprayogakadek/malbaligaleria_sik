@@ -7,13 +7,10 @@ use App\Models\WorkPermit;
 use App\Services\DepositInvoiceService;
 use App\Services\PermitPdfService;
 use App\Services\WorkPermitWorkflowNotifier;
-use App\Support\ApplicantStatusUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\View\View;
@@ -24,7 +21,7 @@ class WorkPermitApplicantController extends Controller
 {
     public function show(Request $request, string $token): Response|RedirectResponse
     {
-        $permit = $this->permit($request, $token)->load(['statusLogs', 'revisions', 'latestCompletionReport']);
+        $permit = $this->permit($request, $token)->load(['statusLogs', 'revisions']);
 
         if ($request->user()?->isStaff()) {
             return redirect()->route('staff.work-permits.show', $permit->public_token);
@@ -34,95 +31,10 @@ class WorkPermitApplicantController extends Controller
             ? URL::temporarySignedRoute('work-permits.letter.preview', now()->addDays(30), ['token' => $permit->applicant_token])
             : null;
 
-        $completionReportUrl = $permit->user_id !== null && $request->user()?->id !== $permit->user_id
-            ? URL::temporarySignedRoute('work-permits.completion-report.store', now()->addHours(2), ['token' => $token], false)
-            : route('work-permits.completion-report.store', $token);
-
         return response()
-            ->view('portal.permits.work.status', compact('permit', 'letterPreviewUrl', 'completionReportUrl'))
+            ->view('portal.permits.work.status', compact('permit', 'letterPreviewUrl'))
             ->header('Cache-Control', 'private, no-store, max-age=0')
             ->header('X-Robots-Tag', 'noindex, nofollow');
-    }
-
-    public function uploadCompletionReport(Request $request, string $token, WorkPermitWorkflowNotifier $notifier, MalwareScanner $scanner): RedirectResponse
-    {
-        $permit = $this->permit($request, $token);
-        abort_unless($permit->acceptsCompletionReport(), 409, 'Laporan pekerjaan belum dapat dikirim.');
-        abort_if($permit->completionReports()->where('status', 'pending')->exists(), 409, 'Laporan pekerjaan sedang diperiksa.');
-
-        $messages = [
-            'attachments.required' => 'Unggah minimal satu bukti pekerjaan.',
-            'attachments.max' => 'Unggah maksimal lima lampiran.',
-            'attachments.*.mimes' => 'Lampiran ke-:position harus berupa JPG, PNG, atau PDF.',
-            'attachments.*.max' => 'Lampiran ke-:position melebihi batas 5 MB.',
-        ];
-
-        foreach ((array) $request->file('attachments', []) as $index => $file) {
-            if (! is_int($index) || ! $file instanceof UploadedFile || $file->getError() === UPLOAD_ERR_OK) {
-                continue;
-            }
-
-            $position = $index + 1;
-            $error = $file->getError();
-            Log::warning('Unggahan bukti penyelesaian izin kerja gagal di PHP.', [
-                'request_id' => $request->attributes->get('request_id'),
-                'attachment_position' => $position,
-                'upload_error' => $error,
-            ]);
-
-            if (in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
-                $messages["attachments.{$index}.uploaded"] = "Lampiran ke-{$position} melebihi batas unggahan server. Pilih file yang lebih kecil.";
-            }
-        }
-        $messages['attachments.*.uploaded'] = 'Lampiran ke-:position gagal diunggah. Pilih ulang file dan coba lagi.';
-
-        $data = $request->validate([
-            'attachments' => ['required', 'array', 'list', 'min:1', 'max:5'],
-            'attachments.*' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
-            'completion_notes' => ['nullable', 'string', 'max:1000'],
-        ], $messages);
-
-        $paths = [];
-        try {
-            foreach ($data['attachments'] as $file) {
-                $scanner->scan($file, 'attachments');
-                $path = $file->store('permits/work/completion-reports', 'local');
-                if ($path === false) {
-                    throw new \RuntimeException('Bukti pekerjaan gagal disimpan.');
-                }
-                $paths[] = $path;
-            }
-
-            $reportId = DB::transaction(function () use ($permit, $data, $paths, $request): int {
-                $locked = WorkPermit::query()->lockForUpdate()->findOrFail($permit->id);
-                abort_unless($locked->acceptsCompletionReport()
-                    && ! $locked->completionReports()->where('status', 'pending')->exists(),
-                    409, 'Laporan pekerjaan sedang diperiksa atau permohonan sudah berubah.');
-
-                $report = $locked->completionReports()->create([
-                    'attachments' => $paths,
-                    'notes' => $data['completion_notes'] ?? null,
-                ]);
-                $locked->statusLogs()->create([
-                    'actor_id' => $request->user()?->id === $locked->user_id ? $locked->user_id : null,
-                    'from_status' => 'approved',
-                    'to_status' => 'approved',
-                    'action' => 'completion_report_uploaded',
-                    'metadata' => ['completion_report_id' => $report->id],
-                ]);
-
-                return $report->id;
-            });
-        } catch (Throwable $exception) {
-            Storage::disk('local')->delete($paths);
-            throw $exception;
-        }
-
-        $notifier->notifyDivision($permit, 'MEP', 'Bukti Pekerjaan Perlu Diperiksa',
-            "Pemohon mengirim bukti penyelesaian untuk {$permit->permit_number}.", 'work', WorkPermit::needsMepAction()->count(),
-            includeAdmins: false, whatsappEvent: 'completion_report_uploaded_'.$reportId);
-
-        return redirect()->to(ApplicantStatusUrl::work($permit))->with('success', 'Bukti pekerjaan dikirim ke Engineering.');
     }
 
     public function uploadPaymentProof(Request $request, string $token, WorkPermitWorkflowNotifier $notifier, MalwareScanner $malwareScanner): RedirectResponse

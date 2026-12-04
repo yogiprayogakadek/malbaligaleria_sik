@@ -54,9 +54,8 @@
                 </td>
                 <td>{{ $permit->work_location }}</td>
                 <td>{{ $permit->start_date->format('d M') }} s.d. {{ $permit->end_date->format('d M Y') }}</td>
-                @php $awaitingEvidenceReview = !$permit->revoked_at && $permit->status === 'approved' && $permit->latestCompletionReport?->status === 'pending'; @endphp
-                <td><span class="dt-badge-status dt-status-{{ $permit->status }}"><span class="dt-dot"></span>{{ $awaitingEvidenceReview ? 'Bukti Pekerjaan Perlu Diperiksa' : $permit->status_label }}</span><x-sla-overdue :permit="$permit" /></td>
-                <td><a href="{{ route('staff.work-permits.show', $permit->public_token) }}" class="btn-dt-action {{ $awaitingEvidenceReview || in_array($permit->status, ['mep_review', 'mep_final_review', 'completed'], true) ? 'btn-dt-action--primary' : 'btn-dt-action--view' }}">{{ $awaitingEvidenceReview ? 'Periksa Bukti' : (in_array($permit->status, ['mep_review', 'mep_final_review', 'completed'], true) ? 'Proses' : 'Lihat') }}</a></td>
+                <td><span class="dt-badge-status dt-status-{{ $permit->status }}"><span class="dt-dot"></span>{{ $permit->status_label }}</span><x-sla-overdue :permit="$permit" /></td>
+                <td><a href="{{ route('staff.work-permits.show', $permit->public_token) }}" class="btn-dt-action {{ in_array($permit->status, ['mep_review', 'mep_final_review'], true) ? 'btn-dt-action--primary' : 'btn-dt-action--view' }}">{{ in_array($permit->status, ['mep_review', 'mep_final_review'], true) ? 'Proses' : 'Lihat' }}</a></td>
               </tr>
             @endforeach
           </tbody>

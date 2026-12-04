@@ -26,9 +26,7 @@ AUDIT_CHAIN_KEY=base64-key-khusus-minimal-32-byte
 
 Backup terenkripsi dan pemindaian malware menghasilkan peringatan bila belum diaktifkan. Keduanya sebaiknya aktif sebelum sistem menerima data pemohon sebenarnya.
 
-Form bukti penyelesaian izin kerja menerima maksimal lima lampiran, masing-masing 5 MB. Periksa pengaturan PHP yang menerima permintaan web, misalnya konfigurasi pool PHP-FPM situs. Tetapkan `upload_max_filesize` minimal `5M`, `post_max_size` minimal `30M`, dan `max_file_uploads` minimal `5`. Tetapkan batas body permintaan di setiap reverse proxy minimal 30 MB.
-
-Setelah deploy, uji unggahan dua gambar dari halaman status izin uji, termasuk satu gambar berukuran di atas 2 MB dan di bawah 5 MB. Jika muncul galat, cocokkan `X-Request-ID` respons dengan `request_id` di log aplikasi. Kode PHP 1 atau 2 menunjukkan batas ukuran per file, 3 menunjukkan unggahan terputus, dan 6 atau 7 mengarah ke direktori sementara atau izin tulis. Jika respons berstatus 413, periksa batas body pada PHP dan reverse proxy.
+Beberapa lampiran permohonan menerima file sampai 8 MB. Periksa pengaturan PHP yang menerima permintaan web, misalnya konfigurasi pool PHP-FPM situs. Pastikan `upload_max_filesize` minimal `8M`. Batas `post_max_size` dan reverse proxy harus cukup untuk total lampiran dalam satu formulir.
 
 Buat `AUDIT_CHAIN_KEY` sebelum menjalankan migration rantai audit:
 

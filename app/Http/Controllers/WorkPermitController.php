@@ -111,6 +111,7 @@ class WorkPermitController extends Controller
                     'other_work_type' => $request->input('other_work_type'),
                     'other_work_description' => $request->input('other_work_description'),
                     'includes_loading_material' => $request->boolean('includes_loading_material'),
+                    'loading_material_description' => $request->validated('loading_material_description'),
                     'is_rooftop_work' => $request->boolean('is_rooftop_work'),
                     'rooftop_network_type' => $request->input('rooftop_network_type'),
                     'is_atm_repair' => $request->boolean('is_atm_repair'),

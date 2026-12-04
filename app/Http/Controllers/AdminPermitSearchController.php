@@ -31,7 +31,7 @@ class AdminPermitSearchController extends Controller
         'mep_final_review' => 'Pemeriksaan Akhir Engineering',
         'approved' => 'Disetujui',
         'completed' => 'Pekerjaan Selesai',
-        'refund_processing' => 'Pengembalian Diproses',
+        'refund_processing' => 'Pengembalian Manual',
         'refunded' => 'Deposit Dikembalikan',
         'rejected' => 'Ditolak',
     ];

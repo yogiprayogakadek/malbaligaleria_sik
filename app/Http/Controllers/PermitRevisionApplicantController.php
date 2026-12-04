@@ -142,7 +142,7 @@ class PermitRevisionApplicantController extends Controller
                 $updates = Arr::only($data, array_diff($editableFields, ['workers', 'work_options', 'id_doc', 'assignment_letter']));
 
                 if (in_array('work_options', $fields, true)) {
-                    $updates += Arr::only($data, ['other_work_type', 'other_work_description', 'includes_loading_material', 'is_rooftop_work', 'rooftop_network_type', 'is_atm_repair']);
+                    $updates += Arr::only($data, ['other_work_type', 'other_work_description', 'includes_loading_material', 'loading_material_description', 'is_rooftop_work', 'rooftop_network_type', 'is_atm_repair']);
                 }
                 if (in_array('work_category', $fields, true)) {
                     $updates['assigned_division'] = WorkPermit::divisionForCategory($data['work_category']);
@@ -150,6 +150,7 @@ class PermitRevisionApplicantController extends Controller
                         $updates['includes_loading_material'] = false;
                         $updates['other_work_type'] = null;
                         $updates['other_work_description'] = null;
+                        $updates['loading_material_description'] = null;
                         $updates['is_rooftop_work'] = false;
                         $updates['rooftop_network_type'] = null;
                         $updates['is_atm_repair'] = false;
@@ -462,9 +463,12 @@ class PermitRevisionApplicantController extends Controller
             if ($legacyLoadingType) {
                 $detailType = '';
             }
+            $includesLoading = $legacyLoadingType || $request->boolean('includes_loading_material');
+            $needsDescription = WorkPermit::requiresLoadingMaterialDescription($request->input('work_category', $permit->work_category), $detailType, $includesLoading);
             $request->merge([
                 'other_work_type' => $detailType !== '' ? $detailType : null,
-                'includes_loading_material' => $legacyLoadingType || $request->boolean('includes_loading_material'),
+                'includes_loading_material' => $includesLoading,
+                'loading_material_description' => $needsDescription ? $request->input('loading_material_description') : null,
                 'is_rooftop_work' => $detailType === 'rooftop',
                 'is_atm_repair' => $detailType === 'atm_repair',
                 'other_work_description' => $detailType === 'other' ? $request->input('other_work_description') : null,
@@ -499,8 +503,12 @@ class PermitRevisionApplicantController extends Controller
         foreach ($fields as $field) {
             $rules += $rulesByField[$field] ?? [];
         }
+        if (in_array('work_options', $fields, true)) {
+            $rules['loading_material_description'] = [Rule::requiredIf($needsDescription), 'nullable', 'string', 'max:500'];
+        }
         $validator = validator($request->all(), $rules, [
             'workers.*.identity_number.regex' => 'Nomor ID hanya boleh berisi angka.',
+            'loading_material_description.required' => 'Jelaskan barang yang masuk atau keluar.',
         ]);
         $validator->after(function ($validator) use ($request, $permit, $fields): void {
             $value = function (string $key, mixed $current) use ($request, $fields): mixed {

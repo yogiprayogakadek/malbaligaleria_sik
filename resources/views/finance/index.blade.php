@@ -45,7 +45,7 @@
                 @if($permit->deposit_invoice_due_date)<div class="dt-user-sub">Jatuh tempo {{ $permit->deposit_invoice_due_date->format('d M Y') }}</div>@endif
               </td>
               <td><span class="dt-badge-status dt-status-{{ $permit->status }}"><span class="dt-dot"></span>{{ $permit->status_label }}</span><x-sla-overdue :permit="$permit" /></td>
-              <td><a href="{{ route('staff.work-permits.show', ['token' => $permit->public_token, 'workspace' => 'FIN']) }}" class="btn-dt-action {{ in_array($permit->status, ['awaiting_invoice', 'payment_review', 'refund_processing'], true) ? 'btn-dt-action--primary' : 'btn-dt-action--view' }}">{{ match ($permit->status) { 'awaiting_invoice' => 'Unggah Invoice', 'payment_review' => 'Verifikasi', 'refund_processing' => 'Catat Pengembalian', default => 'Lihat' } }}</a></td>
+              <td><a href="{{ route('staff.work-permits.show', ['token' => $permit->public_token, 'workspace' => 'FIN']) }}" class="btn-dt-action {{ in_array($permit->status, ['awaiting_invoice', 'payment_review'], true) ? 'btn-dt-action--primary' : 'btn-dt-action--view' }}">{{ match ($permit->status) { 'awaiting_invoice' => 'Unggah Invoice', 'payment_review' => 'Verifikasi', default => 'Lihat' } }}</a></td>
             </tr>
           @endforeach
           </tbody>

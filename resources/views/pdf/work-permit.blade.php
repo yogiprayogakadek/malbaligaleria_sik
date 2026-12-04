@@ -25,7 +25,7 @@
         @if($permit->letter_code)<div class="document-code">Kode Surat: {{ $permit->formatted_letter_code }}</div>@endif
       </td>
     </tr>
-  </table>
+    </table>
 
   <div class="doc-title-band">
     <h1 class="title">SURAT IZIN KERJA</h1>
@@ -56,6 +56,9 @@
     <tr><th>Jenis Pekerjaan</th><td>{{ $permit->work_type }}</td></tr>
     @if($permit->work_category === 'other')
       <tr><th>Rincian Tambahan</th><td>{{ collect([$permit->other_work_type_label, $permit->includes_loading_material && $permit->other_work_type !== 'loading_material' ? 'Loading / unloading barang' : null, !in_array($permit->other_work_type, ['loading_material', 'rooftop', 'atm_repair'], true) && $permit->is_rooftop_work ? 'Rooftop: '.($permit->rooftop_network_type_label ?: 'Ya') : null, !in_array($permit->other_work_type, ['loading_material', 'rooftop', 'atm_repair'], true) && $permit->is_atm_repair ? 'Perbaikan ATM' : null])->filter()->implode(' | ') ?: '-' }}</td></tr>
+      @if(filled($permit->loading_material_description))
+        <tr><th>Deskripsi Barang Loading / Unloading</th><td>{{ $permit->loading_material_description }}</td></tr>
+      @endif
     @endif
     <tr><th>Lokasi Pekerjaan</th><td>{{ $permit->work_location }}</td></tr>
     <tr><th>Waktu Kerja</th><td>{{ $permit->work_schedule_label }}</td></tr>

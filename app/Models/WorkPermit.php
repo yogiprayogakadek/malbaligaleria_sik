@@ -15,6 +15,9 @@ use LogicException;
 
 class WorkPermit extends Model
 {
+    public const LOADING_DESCRIPTION_EXEMPT_TYPES = ['fit_out', 'demolition'];
+
+    public const SLA_ACTION_STATUSES = ['tr_review', 'mep_review', 'ep_review', 'awaiting_invoice', 'payment_review', 'mep_final_review'];
     use HasOfficialLetterCode;
 
     public const WORK_CATEGORIES = [
@@ -75,6 +78,7 @@ class WorkPermit extends Model
         'other_work_type',
         'other_work_description',
         'includes_loading_material',
+        'loading_material_description',
         'is_rooftop_work',
         'rooftop_network_type',
         'is_atm_repair',
@@ -421,36 +425,16 @@ class WorkPermit extends Model
         return $this->hasOne(WorkPermitCompletionReport::class)->latestOfMany();
     }
 
-    public function acceptsCompletionReport(): bool
-    {
-        return $this->permit_kind === 'work'
-            && $this->assigned_division === 'MEP'
-            && $this->status === 'approved'
-            && ! $this->revoked_at
-            && $this->deposit_required
-            && $this->payment_verified_at !== null
-            && $this->start_date->toDateString() <= today('Asia/Makassar')->toDateString();
-    }
-
     public function scopeNeedsFinanceAction(Builder $query): Builder
     {
         return $query->where('assigned_division', 'MEP')
             ->where('deposit_required', true)
-            ->whereIn('status', ['awaiting_invoice', 'payment_review', 'refund_processing']);
+            ->whereIn('status', ['awaiting_invoice', 'payment_review']);
     }
 
     public function scopeNeedsMepAction(Builder $query): Builder
     {
-        return $query->where('assigned_division', 'MEP')->where(function (Builder $statusQuery): void {
-            $statusQuery
-                ->whereIn('status', ['mep_review', 'mep_final_review'])
-                ->orWhere(fn ($reviews) => $reviews->where('status', 'approved')
-                    ->whereNull('revoked_at')
-                    ->whereHas('completionReports', fn ($reports) => $reports->where('status', 'pending')))
-                ->orWhere(function (Builder $completedQuery): void {
-                    $completedQuery->where('status', 'completed')->where('deposit_required', true);
-                });
-        });
+        return $query->where('assigned_division', 'MEP')->whereIn('status', ['mep_review', 'mep_final_review']);
     }
 
     public function scopeNeedsTrAction(Builder $query): Builder
@@ -489,7 +473,7 @@ class WorkPermit extends Model
             'mep_final_review' => 'Pemeriksaan Akhir Engineering',
             'approved' => 'Disetujui',
             'completed' => 'Pekerjaan Selesai',
-            'refund_processing' => 'Pengembalian Diproses',
+            'refund_processing' => 'Pengembalian Manual',
             'refunded' => 'Deposit Dikembalikan',
             'rejected' => 'Ditolak',
             default => ucfirst(str_replace('_', ' ', $this->status)),
@@ -600,16 +584,12 @@ class WorkPermit extends Model
 
     public function requiresStaffSlaAction(): bool
     {
-        if (in_array($this->status, ['tr_review', 'mep_review', 'ep_review', 'awaiting_invoice', 'payment_review', 'mep_final_review', 'refund_processing'], true)) {
-            return true;
-        }
-
-        return $this->status === 'completed' && (bool) $this->deposit_required;
+        return in_array($this->status, self::SLA_ACTION_STATUSES, true);
     }
 
     public function slaDivision(): string
     {
-        if (in_array($this->status, ['awaiting_invoice', 'payment_review', 'refund_processing'], true)) {
+        if (in_array($this->status, ['awaiting_invoice', 'payment_review'], true)) {
             return 'FIN';
         }
 
@@ -643,6 +623,11 @@ class WorkPermit extends Model
         };
     }
 
+    public static function requiresLoadingMaterialDescription(mixed $category, mixed $type, bool $includesLoading): bool
+    {
+        return $category === 'other' && $includesLoading && ! in_array($type, self::LOADING_DESCRIPTION_EXEMPT_TYPES, true);
+    }
+
     public function requiresAssignmentLetter(): bool
     {
         return $this->work_category === 'other' && ($this->is_rooftop_work || $this->is_atm_repair);
@@ -655,8 +640,7 @@ class WorkPermit extends Model
             'ep_review' => 'EP',
             'mep_review', 'mep_final_review' => 'MEP',
             'approved' => $this->assigned_division === 'MEP' ? 'MEP' : null,
-            'completed' => $this->assigned_division === 'MEP' && $this->deposit_required ? 'MEP' : null,
-            'awaiting_invoice', 'awaiting_payment', 'payment_review', 'refund_processing' => 'FIN',
+            'awaiting_invoice', 'awaiting_payment', 'payment_review' => 'FIN',
             default => null,
         };
     }

@@ -163,6 +163,11 @@
         <div class="pf">
           <label class="event-loading-option"><input type="hidden" name="includes_loading_material" value="0"><input id="includes_loading_material" type="checkbox" name="includes_loading_material" value="1" @checked($includesLoadingMaterial)><span><strong>Termasuk aktivitas loading / unloading barang</strong><small>Pilihan ini hanya dicantumkan dalam Surat Izin Kerja dan tidak membuat surat loading terpisah.</small></span></label>
         </div>
+        <div class="pf" id="loadingMaterialDescriptionField" hidden>
+          <label for="loading_material_description">Deskripsi Barang <span class="req">*</span></label>
+          <textarea id="loading_material_description" name="loading_material_description" rows="3" maxlength="500" placeholder="Sebutkan barang yang masuk atau keluar">{{ old('loading_material_description', data_get($draft, 'loading_material_description')) }}</textarea>
+          @error('loading_material_description')<span class="pf-error">{{ $message }}</span>@enderror
+        </div>
 
         <div class="pf" id="rooftopNetworkOptions" hidden>
           <label for="rooftop_network_type">Jenis Pekerjaan Rooftop <span class="req">*</span></label>
@@ -310,6 +315,9 @@
   ]) }};
   const otherWorkTypes = [...form.querySelectorAll('[name="other_work_type"]')];
   const loadingMaterial = document.getElementById('includes_loading_material');
+  const loadingDescription = document.getElementById('loading_material_description');
+  const loadingDescriptionField = document.getElementById('loadingMaterialDescriptionField');
+  const loadingDescriptionExemptTypes = @json(\App\Models\WorkPermit::LOADING_DESCRIPTION_EXEMPT_TYPES);
   const otherWorkDescriptionField = document.getElementById('otherWorkDescriptionField');
   const otherWorkDescription = document.getElementById('other_work_description');
 
@@ -754,6 +762,10 @@
     otherWorkDescription.disabled = !needsCustomDescription;
     otherWorkDescription.required = needsCustomDescription;
     if (!needsCustomDescription) otherWorkDescription.value = '';
+    const needsLoadingDescription = isOther && loadingMaterial.checked && !loadingDescriptionExemptTypes.includes(detailType);
+    loadingDescriptionField.hidden = !needsLoadingDescription;
+    loadingDescription.disabled = !needsLoadingDescription;
+    loadingDescription.required = needsLoadingDescription;
     syncDuration();
   };
 
@@ -764,6 +776,7 @@
   rooftopNetworkType.addEventListener('change', syncOtherWorkOptions);
   outsideSchedule.addEventListener('change', syncOtherWorkOptions);
   otherWorkTypes.forEach(input => input.addEventListener('change', syncOtherWorkOptions));
+  loadingMaterial.addEventListener('change', syncOtherWorkOptions);
   syncCategoryHint();
   syncOtherWorkOptions();
 

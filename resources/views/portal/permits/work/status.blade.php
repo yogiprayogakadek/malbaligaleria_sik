@@ -101,42 +101,11 @@
     <div class="permit-alert permit-alert--info" style="margin-bottom: 18px;" role="status"><svg><use href="#i-info"/></svg><span>Hubungi pengelola Mal Bali Galeria untuk pengembalian deposit secara manual.</span></div>
   @endif
 
-  @if($permit->status === 'approved' && $permit->deposit_required && $permit->payment_verified_at && !$permit->revoked_at)
-    @php $report = $permit->latestCompletionReport; @endphp
-    <section class="detail-card" aria-labelledby="completion-report-heading">
-      <h2 class="detail-card-title" id="completion-report-heading">Lapor Pekerjaan Selesai</h2>
-      @if($report?->status === 'pending')
-        <p role="status">Engineering sedang memeriksa bukti pekerjaan Anda.</p>
-      @elseif($permit->acceptsCompletionReport())
-        @if($report?->status === 'revision')
-          <p role="status">Engineering meminta bukti baru. {{ $report->review_notes }}</p>
-        @else
-          <p>Setelah pekerjaan selesai, kirim foto hasil pekerjaan atau berita acara. Engineering akan memeriksanya sebelum Finance memproses pengembalian deposit.</p>
-        @endif
-        <form action="{{ $completionReportUrl }}" method="POST" enctype="multipart/form-data" class="tr-decision-form">
-          @csrf
-          <div class="pf">
-            <label for="completion_attachments">Bukti Penyelesaian Pekerjaan</label>
-            <input id="completion_attachments" name="attachments[]" type="file" accept="image/jpeg,image/png,application/pdf" multiple required aria-describedby="completion-attachments-help completion-attachments-feedback{{ $errors->has('attachments') || $errors->has('attachments.*') ? ' completion-attachments-error' : '' }}" @if($errors->has('attachments') || $errors->has('attachments.*')) aria-invalid="true" @endif>
-            <span id="completion-attachments-help" class="pf-hint">Pilih 1 sampai 5 file JPG, PNG, atau PDF. Maksimal 5 MB per file.</span>
-            @if($attachmentError = $errors->first('attachments') ?: $errors->first('attachments.*'))
-              <span id="completion-attachments-error" class="pf-error">{{ $attachmentError }}</span>
-            @endif
-            <span id="completion-attachments-feedback" class="pf-error" aria-live="polite"></span>
-          </div>
-          <div class="pf">
-            <label for="completion_notes">Catatan Pekerjaan (Opsional)</label>
-            <textarea id="completion_notes" name="completion_notes" rows="3" maxlength="1000">{{ old('completion_notes') }}</textarea>
-            @error('completion_notes')<span class="pf-error">{{ $message }}</span>@enderror
-          </div>
-          <button type="submit" class="btn-primary">{{ $report?->status === 'revision' ? 'Kirim Bukti Ulang' : 'Kirim Bukti Pekerjaan' }}</button>
-        </form>
-      @else
-        <p>Form bukti pekerjaan tersedia mulai {{ $permit->start_date->format('d M Y') }}.</p>
-      @endif
-    </section>
-  @elseif($permit->status === 'refund_processing')
-    <div class="permit-alert permit-alert--info" role="status"><svg aria-hidden="true"><use href="#i-clock"/></svg><span>Finance sedang menangani pengembalian deposit. Bukti transfer akan tersedia di halaman ini setelah pengembalian tercatat.</span></div>
+  @if($permit->deposit_required && $permit->payment_verified_at && in_array($permit->status, ['approved', 'completed', 'refund_processing'], true))
+    <div class="permit-alert permit-alert--info" role="status">
+      <svg aria-hidden="true"><use href="#i-info"/></svg>
+      <span>Setelah pekerjaan selesai, hubungi Engineering (MEP) untuk pemeriksaan hasil dan Finance untuk pengembalian deposit. Pemeriksaan hasil dan pengembalian ditangani di luar SIK.</span>
+    </div>
   @endif
 
   <x-active-permit-revisions :permit="$permit" :action-url="route('work-permits.revision.edit', $permit->applicant_token)" />
@@ -160,6 +129,9 @@
           @if($permit->work_category === 'other')
             <dt>Rincian Pekerjaan</dt><dd>{{ $permit->other_work_type_label ?: '-' }}</dd>
             <dt>Aktivitas Loading / Unloading</dt><dd>{{ $permit->includes_loading_material ? 'Ya, tercakup dalam Surat Izin Kerja' : 'Tidak' }}</dd>
+            @if(filled($permit->loading_material_description))
+              <dt>Deskripsi Barang</dt><dd>{{ $permit->loading_material_description }}</dd>
+            @endif
           @endif
           <dt>Divisi Pemeriksa</dt><dd>{{ $permit->assigned_division === 'MEP' ? 'Engineering' : $permit->assigned_division }}</dd>
           <dt>Periode</dt><dd>{{ $permit->start_date->format('d M Y') }} s.d. {{ $permit->end_date->format('d M Y') }}</dd>

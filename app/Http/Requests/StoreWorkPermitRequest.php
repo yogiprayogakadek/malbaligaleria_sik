@@ -59,6 +59,10 @@ class StoreWorkPermitRequest extends FormRequest
             ]);
         }
 
+        if (! $this->requiresLoadingDescription()) {
+            $this->merge(['loading_material_description' => null]);
+        }
+
         if (Auth::check()) {
             $user = Auth::user();
             $this->merge([
@@ -125,6 +129,7 @@ class StoreWorkPermitRequest extends FormRequest
                 'max:180',
             ],
             'includes_loading_material' => ['required', 'boolean'],
+            'loading_material_description' => [Rule::requiredIf(fn () => $this->requiresLoadingDescription()), 'nullable', 'string', 'max:500'],
             'is_rooftop_work' => [
                 'required',
                 'boolean',
@@ -238,6 +243,8 @@ class StoreWorkPermitRequest extends FormRequest
             'other_work_type.required' => 'Pilih rincian pekerjaan lainnya.',
             'other_work_type.in' => 'Rincian pekerjaan lainnya tidak valid.',
             'other_work_description.required' => 'Jelaskan rincian pekerjaan lainnya.',
+            'loading_material_description.required' => 'Jelaskan barang yang masuk atau keluar.',
+            'loading_material_description.max' => 'Deskripsi barang maksimal 500 karakter.',
             'rooftop_network_type.required' => 'Pilih jenis pekerjaan di rooftop.',
             'rooftop_network_type.in' => 'Pilihan pekerjaan rooftop tidak valid.',
             'work_schedules.required' => 'Pilih minimal satu waktu kerja.',
@@ -269,6 +276,13 @@ class StoreWorkPermitRequest extends FormRequest
         return $this->boolean('is_atm_repair')
             || ($this->boolean('is_rooftop_work')
                 && in_array($this->input('rooftop_network_type'), ['internet_installation', 'bts_repair'], true));
+    }
+
+    private function requiresLoadingDescription(): bool
+    {
+        return WorkPermit::requiresLoadingMaterialDescription(
+            $this->input('work_category'), $this->input('other_work_type'), $this->boolean('includes_loading_material'),
+        );
     }
 
     public function maximumDurationDays(): int

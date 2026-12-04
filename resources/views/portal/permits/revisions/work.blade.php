@@ -56,6 +56,11 @@
         @endphp
         <div class="pf"><label>Rincian pekerjaan <span class="req">*</span></label><div class="pf-radio-group">@foreach(['rooftop' => 'Pekerjaan di rooftop', 'atm_repair' => 'Perbaikan ATM', 'fit_out' => 'Fit Out / Renovasi', 'demolition' => 'Pembongkaran', 'other' => 'Lainnya'] as $value => $label)<label class="pf-radio"><input type="radio" name="other_work_type" value="{{ $value }}" @checked($revisionDetailType === $value) required><svg><use href="#i-wrench"/></svg><span>{{ $label }}</span></label>@endforeach</div><span class="pf-hint">Pilih satu rincian yang paling sesuai.</span></div>
         <div class="pf"><label class="event-loading-option"><input type="hidden" name="includes_loading_material" value="0"><input id="revision_includes_loading" type="checkbox" name="includes_loading_material" value="1" @checked($revisionIncludesLoading)><span><strong>Termasuk aktivitas loading / unloading barang</strong><small>Pilihan ini hanya dicantumkan dalam Surat Izin Kerja dan tidak membuat surat loading terpisah.</small></span></label></div>
+        <div class="pf" id="revision_loading_description_field" hidden>
+          <label for="revision_loading_description">Deskripsi Barang <span class="req">*</span></label>
+          <textarea id="revision_loading_description" name="loading_material_description" rows="3" maxlength="500">{{ old('loading_material_description', $permit->loading_material_description) }}</textarea>
+          @error('loading_material_description')<span class="pf-error">{{ $message }}</span>@enderror
+        </div>
         <input id="revision_is_rooftop" type="hidden" name="is_rooftop_work" value="0">
         <input id="revision_is_atm" type="hidden" name="is_atm_repair" value="0">
         <div class="pf" id="revision_other_description_field"><label for="revision_other_work_description">Rincian khusus</label><div class="pf-wrap"><svg class="pf-icon"><use href="#i-wrench"/></svg><input id="revision_other_work_description" name="other_work_description" value="{{ old('other_work_description', $permit->other_work_description) }}" minlength="3" maxlength="180" placeholder="Jelaskan pekerjaan lainnya"></div></div>
@@ -105,6 +110,15 @@
     const description = document.getElementById('revision_other_work_description');
     const rooftopField = document.getElementById('revision_rooftop_type_field');
     const rooftopType = document.getElementById('revision_rooftop_type');
+    const loadingField = document.getElementById('revision_loading_description_field');
+    const loadingDescription = document.getElementById('revision_loading_description');
+    const exemptTypes = @json(\App\Models\WorkPermit::LOADING_DESCRIPTION_EXEMPT_TYPES);
+    const category = document.querySelector('select[name="work_category"]');
+    const needsLoadingDescription = (category?.value ?? @json($permit->work_category)) === 'other'
+      && loading.checked && !exemptTypes.includes(detail);
+    loadingField.hidden = !needsLoadingDescription;
+    loadingDescription.disabled = !needsLoadingDescription;
+    loadingDescription.required = needsLoadingDescription;
     descriptionField.hidden = detail !== 'other';
     description.disabled = detail !== 'other';
     description.required = detail === 'other';
@@ -113,6 +127,8 @@
     rooftopType.required = detail === 'rooftop';
   };
   detailOptions.forEach(input => input.addEventListener('change', syncWorkDetail));
+  document.getElementById('revision_includes_loading')?.addEventListener('change', syncWorkDetail);
+  document.querySelector('select[name="work_category"]')?.addEventListener('change', syncWorkDetail);
   syncWorkDetail();
 
   document.querySelectorAll('[data-optimize-image]').forEach(input => input.addEventListener('change', async () => {

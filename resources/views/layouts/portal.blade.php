@@ -218,7 +218,7 @@
     <a href="{{ route('loading.create') }}" class="sheet-option">
       <div class="sheet-option-icon sheet-option-icon--blue"><svg><use href="#i-box"/></svg></div>
       <div class="sheet-option-label">
-        <span>Loading &amp; Unloading Barang</span>
+        <span>Loading/Unloading (SILU)</span>
         <small>Logistik keluar-masuk gedung</small>
       </div>
       <svg class="sheet-option-chevron"><use href="#i-chevron-right"/></svg>
@@ -234,7 +234,7 @@
     <a href="{{ route('event-permits.create') }}" class="sheet-option">
       <div class="sheet-option-icon sheet-option-icon--amber"><svg><use href="#i-calendar"/></svg></div>
       <div class="sheet-option-label">
-        <span>Surat Izin Event</span>
+        <span>Surat Izin Event (SIE)</span>
         <small>Event tenant dan penyelenggara</small>
       </div>
       <svg class="sheet-option-chevron"><use href="#i-chevron-right"/></svg>

@@ -143,10 +143,11 @@ class PermitPdfService
                     route('permit-approvals.verify', ['documentId' => $permit->official_document_id]),
                 ),
             ])->setPaper('a4')->output(),
+            filled($permit->loading_material_description) ? ['other_work_type'] : [],
         );
     }
 
-    private function renderSelected(string $type, callable $libreOffice, callable $default): string
+    private function renderSelected(string $type, callable $libreOffice, callable $default, array $additionalPlaceholders = []): string
     {
         $setting = DocumentTemplateSetting::current();
         if (! $setting->usesLibreOfficeFor($type)) {
@@ -154,12 +155,14 @@ class PermitPdfService
         }
 
         $template = DocumentTemplate::activeFor($type);
-        if ($template && ! in_array('letter_code', $template->placeholders ?? [], true)) {
+        $missingPlaceholders = array_diff(['letter_code', ...$additionalPlaceholders], $template?->placeholders ?? []);
+        if ($template && $missingPlaceholders !== []) {
             if ($setting->fallback_enabled) {
                 return $default();
             }
 
-            throw new RuntimeException('Template DOCX aktif belum memiliki placeholder ${letter_code}. Perbarui template sebelum menerbitkan surat.');
+            $placeholder = reset($missingPlaceholders);
+            throw new RuntimeException('Template DOCX aktif belum memiliki placeholder ${'.$placeholder.'}. Perbarui template sebelum menerbitkan surat.');
         }
 
         $circuitKey = 'document-converter:unavailable';

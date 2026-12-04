@@ -106,6 +106,9 @@
         <p class="section-title">Rincian pekerjaan</p>
         <div class="panel"><table class="data">
           <tr><td class="label">Pekerjaan</td><td class="value">{{ $permit->work_type }}</td></tr>
+          @if($permit->other_work_type_label)
+            <tr><td class="label">Rincian Pekerjaan</td><td class="value">{{ $permit->other_work_type_label }}</td></tr>
+          @endif
           <tr><td class="label">Lokasi</td><td class="value">{{ $permit->work_location }}</td></tr>
           <tr><td class="label">Periode</td><td class="value">{{ $permit->start_date->locale('id')->translatedFormat('d M Y') }} sampai {{ $permit->end_date->locale('id')->translatedFormat('d M Y') }}</td></tr>
         </table></div>

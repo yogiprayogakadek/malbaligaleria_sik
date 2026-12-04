@@ -224,19 +224,15 @@ class WhatsappNotificationDispatcher
         );
     }
 
-    public function workStaff(WorkPermit $permit, string $event, string $title, string $body, bool $includeObservers = true, ?string $division = null): void
+    public function workStaff(WorkPermit $permit, string $event, string $title, string $body, bool $includeObservers = true): void
     {
         $setting = WhatsappSetting::current();
         if (! $setting?->is_active) {
             return;
         }
 
-        $parameters = ['token' => $permit->public_token];
-        if ($division !== null && $division !== $permit->assigned_division) {
-            $parameters['workspace'] = $division;
-        }
-        $staffMessage = $this->message($title, $permit->permit_number, $permit->status_label, $body, route('staff.work-permits.show', $parameters));
-        $this->workRecipients($division ?? $permit->actionDivision() ?? $permit->assigned_division, $includeObservers)->each(fn (User $user, int $index) => $this->dispatchStaff(
+        $staffMessage = $this->message($title, $permit->permit_number, $permit->status_label, $body, route('staff.work-permits.show', $permit->public_token));
+        $this->workRecipients($permit->actionDivision() ?? $permit->assigned_division, $includeObservers)->each(fn (User $user, int $index) => $this->dispatchStaff(
             $user,
             'work',
             $permit->id,

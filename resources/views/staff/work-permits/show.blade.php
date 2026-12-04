@@ -73,6 +73,9 @@
           @if(!$permit->isEventPermit() && $permit->work_category === 'other')
             <dt>Rincian Pekerjaan</dt><dd>{{ $permit->other_work_type_label ?: '-' }}</dd>
             <dt>Aktivitas Loading / Unloading</dt><dd>{{ $permit->includes_loading_material ? 'Ya, tercakup dalam Surat Izin Kerja' : 'Tidak' }}</dd>
+            @if(filled($permit->loading_material_description))
+              <dt>Deskripsi Barang</dt><dd>{{ $permit->loading_material_description }}</dd>
+            @endif
             <dt>Pekerjaan Rooftop</dt><dd>{{ $permit->is_rooftop_work ? ($permit->rooftop_network_type_label ?: 'Ya') : 'Tidak' }}</dd>
             <dt>Perbaikan ATM</dt><dd>{{ $permit->is_atm_repair ? 'Ya' : 'Tidak' }}</dd>
           @endif
@@ -384,32 +387,8 @@
             </form>
           @elseif($isDepositStage && $permit->deposit_required)
             <div class="permit-alert permit-alert--info"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Finance menangani invoice dan memverifikasi pembayaran. Setelah verifikasi selesai, permohonan kembali ke Engineering untuk keputusan akhir.</span></div>
-          @elseif($permit->acceptsCompletionReport())
-            @if($permit->latestCompletionReport?->status === 'pending')
-              @php $report = $permit->latestCompletionReport; @endphp
-              <h3 class="detail-card-title">Bukti Penyelesaian Pekerjaan</h3>
-              @if($report->notes)<p>{{ $report->notes }}</p>@endif
-              <ul>
-                @foreach($report->attachments as $index => $path)
-                  <li><a class="tr-id-doc-link" href="{{ route('mep.work-permits.completion-attachment', [$permit->public_token, $report->id, $index]) }}" target="_blank" rel="noopener">Lihat lampiran {{ $loop->iteration }}</a></li>
-                @endforeach
-              </ul>
-              <form action="{{ route('mep.work-permits.complete', $permit->public_token) }}" method="POST" class="tr-decision-form" data-staff-action-progress>
-                @csrf
-                <input type="hidden" name="report_id" value="{{ $report->id }}">
-                <div class="pf"><label for="completion_review_notes">Catatan pemeriksaan</label><textarea id="completion_review_notes" name="completion_review_notes" rows="3" maxlength="1000">{{ old('completion_review_notes') }}</textarea><span class="pf-hint">Isi alasan minimal 10 karakter jika meminta bukti ulang.</span>@error('completion_review_notes')<span class="pf-error">{{ $message }}</span>@enderror</div>
-                <div class="permit-submit-actions">
-                  <button type="submit" name="decision" value="approved" class="btn-primary">Setujui dan Teruskan ke Finance</button>
-                  <button type="submit" name="decision" value="revision" class="btn-danger-outline">Minta Bukti Ulang</button>
-                </div>
-              </form>
-            @else
-              <p class="page-subtitle">Menunggu pemohon mengirim bukti penyelesaian pekerjaan.</p>
-            @endif
-          @elseif($permit->status === 'completed' && $permit->deposit_required)
-            <form action="{{ route('mep.work-permits.refund.start', $permit->public_token) }}" method="POST" data-staff-action-progress="Memulai pengembalian deposit">@csrf<button type="submit" class="btn-primary"><svg aria-hidden="true"><use href="#i-clock"/></svg>Mulai Pengembalian Deposit</button></form>
-          @elseif($permit->status === 'refund_processing')
-            <p class="page-subtitle">Pemeriksaan selesai. Finance sedang menangani pengembalian deposit.</p>
+          @elseif($permit->deposit_required && $permit->payment_verified_at && in_array($permit->status, ['approved', 'completed', 'refund_processing'], true))
+            <p class="page-subtitle">Pemeriksaan hasil pekerjaan dan pengembalian deposit dikoordinasikan langsung dengan pemohon dan Finance.</p>
           @else
             <p class="page-subtitle">Tidak ada tindakan Engineering yang diperlukan pada status ini.</p>
           @endif
@@ -417,15 +396,8 @@
       @elseif($isFinance && (!$permit->revoked_at || $permit->status === 'refund_processing'))
         <section class="detail-card work-flow-action">
           <h2 class="detail-card-title">Tindakan Finance</h2>
-          @if($permit->status === 'refund_processing' && $permit->deposit_required && $permit->payment_verified_at)
-            <p class="page-subtitle">Transfer pengembalian melalui bank, lalu unggah buktinya di sini.</p>
-            <form action="{{ route('finance.work-permits.refund.finish', $permit->public_token) }}" method="POST" enctype="multipart/form-data" class="tr-decision-form" data-staff-action-progress="Menyimpan pengembalian deposit">
-              @csrf
-              <div class="pf"><label for="refund_amount">Nominal Dikembalikan <span class="req">*</span></label><input id="refund_amount" name="refund_amount" type="text" inputmode="numeric" autocomplete="off" class="pf-input-rupiah" data-rupiah-input value="{{ \App\Models\WorkPermit::formatRupiahInput(old('refund_amount', $permit->deposit_amount)) }}" placeholder="Rp 5.000.000" required @if($errors->has('refund_amount')) aria-invalid="true" @endif><span class="pf-hint">Maksimal Rp {{ number_format((float) $permit->deposit_amount, 0, ',', '.') }}.</span>@error('refund_amount')<span class="pf-error">{{ $message }}</span>@enderror</div>
-              <div class="pf"><label for="refund_proof">Bukti Transfer Pengembalian <span class="req">*</span></label><input id="refund_proof" name="refund_proof" type="file" accept="image/jpeg,image/png,application/pdf" data-upload-error="{{ $errors->has('refund_proof') ? 'true' : 'false' }}" required><span class="pf-hint">JPG, PNG, atau PDF; maksimal 5 MB.</span>@error('refund_proof')<span class="pf-error">{{ $message }}</span>@enderror</div>
-              <div class="pf"><label for="refund_notes">Catatan Pengembalian</label><textarea id="refund_notes" name="refund_notes" rows="3" maxlength="1000"></textarea></div>
-              <button type="submit" class="btn-primary"><svg aria-hidden="true"><use href="#i-check"/></svg>Catat Deposit Dikembalikan</button>
-            </form>
+          @if($permit->deposit_required && $permit->payment_verified_at && in_array($permit->status, ['approved', 'completed', 'refund_processing'], true))
+            <p class="page-subtitle">Tangani pengembalian deposit secara manual setelah berkoordinasi dengan Engineering dan pemohon.</p>
           @elseif(in_array($permit->status, ['awaiting_invoice', 'awaiting_payment'], true))
             <p class="page-subtitle">Nominal deposit yang ditetapkan Engineering: <strong>Rp {{ number_format((float) $permit->deposit_amount, 0, ',', '.') }}</strong>.</p>
             @if($permit->deposit_invoice_number)<p class="page-subtitle">Invoice {{ $permit->deposit_invoice_number }} diterbitkan {{ $permit->deposit_invoice_source === 'generated' ? 'otomatis oleh sistem' : 'melalui unggahan Finance' }}. File masih dapat diganti sebelum bukti pembayaran dikirim.</p>@endif
@@ -477,6 +449,20 @@
           @else
             <p class="page-subtitle">Pembayaran tidak sedang menunggu verifikasi.</p>
           @endif
+        </section>
+      @endif
+
+      @if($isMep && $permit->latestCompletionReport)
+        @php $report = $permit->latestCompletionReport; @endphp
+        <section class="detail-card work-flow-action">
+          <h2 class="detail-card-title">Arsip Bukti Penyelesaian Pekerjaan</h2>
+          @if($report->notes)<p>{{ $report->notes }}</p>@endif
+          @if($report->review_notes)<p>{{ $report->review_notes }}</p>@endif
+          <ul>
+            @foreach($report->attachments as $index => $path)
+              <li><a class="tr-id-doc-link" href="{{ route('mep.work-permits.completion-attachment', [$permit->public_token, $report->id, $index]) }}" target="_blank" rel="noopener">Lihat lampiran {{ $loop->iteration }}</a></li>
+            @endforeach
+          </ul>
         </section>
       @endif
 

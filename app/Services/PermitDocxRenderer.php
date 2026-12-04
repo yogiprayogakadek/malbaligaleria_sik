@@ -207,7 +207,7 @@ class PermitDocxRenderer
             'other_work_type' => collect([
                 $permit->other_work_type_label,
                 $permit->includes_loading_material && $permit->other_work_type !== 'loading_material'
-                    ? 'Loading / unloading barang'
+                    ? 'Loading / unloading barang'.(filled($permit->loading_material_description) ? ': '.$permit->loading_material_description : '')
                     : null,
             ])->filter()->implode(' · ') ?: '-',
             'notes' => (string) ($permit->notes ?: '-'),

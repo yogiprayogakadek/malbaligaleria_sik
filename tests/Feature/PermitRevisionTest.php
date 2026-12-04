@@ -272,20 +272,25 @@ class PermitRevisionTest extends TestCase
         ])->assertRedirect();
         auth()->logout();
 
-        $this->post(route('work-permits.revision.update', $permit->applicant_token), [
+        $revisionData = [
             'work_category' => 'other',
             'other_work_type' => 'other',
             'other_work_description' => 'Perbaikan instalasi listrik',
             'includes_loading_material' => '1',
             'is_rooftop_work' => '0',
             'is_atm_repair' => '0',
-        ])->assertRedirect();
+        ];
+        $url = route('work-permits.revision.update', $permit->applicant_token);
+        $this->post($url, $revisionData)->assertSessionHasErrors('loading_material_description');
+        $this->post($url, $revisionData + ['loading_material_description' => 'Kabel dan panel pengganti'])
+            ->assertRedirect()->assertSessionHasNoErrors();
 
         $permit->refresh();
         $this->assertSame('MEP', $permit->assigned_division);
         $this->assertSame('mep_review', $permit->status);
         $this->assertSame('other', $permit->other_work_type);
         $this->assertTrue($permit->includes_loading_material);
+        $this->assertSame('Kabel dan panel pengganti', $permit->loading_material_description);
     }
 
     public function test_loading_revision_notifies_staff_only_after_the_applicant_resubmits(): void

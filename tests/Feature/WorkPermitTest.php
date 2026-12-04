@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Contracts\MalwareScanner;
 use App\Events\WorkPermitSubmitted;
 use App\Events\WorkPermitWorkflowUpdated;
-use App\Jobs\SendWhatsappMessage;
 use App\Models\LoadingPermit;
 use App\Models\PermitNotification;
 use App\Models\User;
@@ -20,7 +19,6 @@ use App\Services\PermitPdfService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -366,6 +364,7 @@ class WorkPermitTest extends TestCase
         $data['is_rooftop_work'] = '1';
         $data['is_atm_repair'] = '1';
         $data['includes_loading_material'] = '1';
+        $data['loading_material_description'] = 'Kabel dan panel pengganti';
         $data['rooftop_network_type'] = 'internet_installation';
         $data['assignment_letter'] = UploadedFile::fake()->create('surat-tugas.pdf', 300, 'application/pdf');
 
@@ -377,6 +376,29 @@ class WorkPermitTest extends TestCase
         $this->assertTrue($permit->is_rooftop_work);
         $this->assertFalse($permit->is_atm_repair);
         $this->assertTrue($permit->includes_loading_material);
+        $this->assertSame('Kabel dan panel pengganti', $permit->loading_material_description);
+    }
+
+    public function test_loading_description_is_required_except_for_fit_out_and_demolition(): void
+    {
+        Notification::fake();
+        Storage::fake('local');
+        $url = route('work-permits.store');
+
+        $this->post($url, array_replace($this->validData(), ['includes_loading_material' => '1']))
+            ->assertSessionHasErrors('loading_material_description');
+        $this->post($url, array_replace($this->validData(), [
+            'includes_loading_material' => '1', 'loading_material_description' => str_repeat('a', 501),
+        ]))->assertSessionHasErrors('loading_material_description');
+
+        foreach (['fit_out', 'demolition'] as $type) {
+            $this->post($url, array_replace($this->validData(), [
+                'other_work_type' => $type, 'includes_loading_material' => '1',
+            ]))->assertRedirect()->assertSessionHasNoErrors();
+            $permit = WorkPermit::where('other_work_type', $type)->sole();
+            $this->assertNull($permit->loading_material_description);
+            $this->assertTrue($permit->includes_loading_material);
+        }
     }
 
     public function test_loading_activity_cannot_replace_the_required_primary_work_detail(): void
@@ -1055,259 +1077,48 @@ class WorkPermitTest extends TestCase
         ]);
     }
 
-    public function test_applicant_reports_completed_work_for_mep_review_and_finance_refund(): void
-    {
-        Event::fake([WorkPermitWorkflowUpdated::class]);
-        Notification::fake();
-        Storage::fake('local');
-        $this->enableWhatsapp();
-
-        $mep = $this->staff('validator', 'MEP');
-        $finance = $this->staff('validator', 'FIN');
-        $delegate = $this->staff('validator', 'TR');
-        $inactiveFinance = $this->staff('validator', 'FIN', false);
-        $optedOutMep = $this->staff('validator', 'MEP');
-        $admin = $this->staff('admin');
-        User::whereKey([$mep->id, $finance->id, $delegate->id, $inactiveFinance->id, $admin->id])
-            ->update(['whatsapp_notifications_enabled' => true]);
-        $optedOutMep->update(['whatsapp_notifications_enabled' => false]);
-        foreach (['MEP', 'FIN'] as $division) {
-            ValidatorDelegation::query()->create([
-                'validator_id' => $delegate->id,
-                'division' => $division,
-                'starts_on' => today(),
-                'ends_on' => today()->addDay(),
-                'reason' => 'Menggantikan validator sementara.',
-            ]);
-        }
-        $permit = WorkPermit::create(array_merge($this->modelData(), [
-            'status' => 'mep_final_review',
-            'security_deposit' => true,
-            'deposit_required' => true,
-            'deposit_amount' => 5000000,
-            'payment_verified_at' => now(),
-            'start_date' => today()->subDays(5),
-            'end_date' => today()->subDay(),
-        ]));
-
-        $this->actingAs($mep)->post(route('mep.work-permits.decision', $permit->public_token), [
-            'decision' => 'approved',
-            'review_notes' => 'Pekerjaan dapat dilaksanakan.',
-        ])->assertRedirect();
-        $this->assertSame('approved', $permit->fresh()->status);
-
-        $refundUrl = route('finance.work-permits.refund.finish', $permit->public_token);
-        $makeRefund = fn (int $amount = 5000000): array => [
-            'refund_amount' => $amount,
-            'refund_proof' => UploadedFile::fake()->create('refund.pdf', 300, 'application/pdf'),
-        ];
-        $this->actingAs($finance)->post($refundUrl, $makeRefund())->assertConflict();
-        auth()->logout();
-        $statusUrl = route('work-permits.status', $permit->applicant_token);
-        $uploadUrl = route('work-permits.completion-report.store', $permit->applicant_token);
-        $this->get($statusUrl)->assertOk()
-            ->assertSee('MASA BERLAKU BERAKHIR')
-            ->assertSee('Lapor Pekerjaan Selesai')->assertSee($uploadUrl, false);
-        $this->post($uploadUrl, [
-            'attachments' => [UploadedFile::fake()->image('hasil.jpg', 800, 500)->size(3072), UploadedFile::fake()->image('hasil-kedua.png')],
-        ])->assertRedirect()->assertSessionHasNoErrors();
-        $report = $permit->completionReports()->sole();
-        Storage::disk('local')->assertExists($report->attachments);
-        $this->assertCount(2, $report->attachments);
-        $this->get($statusUrl)->assertOk()->assertSee('Engineering sedang memeriksa')->assertDontSee($uploadUrl, false);
-        $this->post($uploadUrl, [
-            'attachments' => [UploadedFile::fake()->image('duplikat.jpg')],
-        ])->assertConflict();
-        $this->assertSame(1, $permit->completionReports()->count());
-        $this->assertCount(2, Storage::disk('local')->allFiles('permits/work/completion-reports'));
-        $staffLogs = WhatsappMessageLog::query()->where('permit_type', 'work')->where('permit_id', $permit->id)->where('recipient_kind', 'staff');
-        $firstUploadLogs = (clone $staffLogs)->where('event', 'completion_report_uploaded_'.$report->id)->orderBy('user_id')->get();
-        $this->assertSame([$mep->id, $delegate->id], $firstUploadLogs->pluck('user_id')->all());
-        $this->assertStringContainsString(route('staff.work-permits.show', $permit->public_token), $firstUploadLogs->first()->message);
-
-        $this->assertDatabaseHas('permit_notifications', [
-            'user_id' => $mep->id, 'work_permit_id' => $permit->id, 'workspace_division' => 'MEP', 'title' => 'Bukti Pekerjaan Perlu Diperiksa',
-        ]);
-        $attachmentUrl = route('mep.work-permits.completion-attachment', [$permit->public_token, $report->id, 0]);
-        $this->actingAs($finance)->get($attachmentUrl)->assertForbidden();
-        $this->actingAs($mep)->get(route('mep.index'))->assertOk()->assertSee('Bukti Pekerjaan Perlu Diperiksa');
-        $this->get($attachmentUrl)->assertOk()->assertHeader('X-Document-Watermark', 'applied');
-        $this->get(route('mep.work-permits.completion-attachment', [$permit->public_token, $report->id, 9]))->assertNotFound();
-        $this->get(route('staff.work-permits.show', $permit->public_token))->assertOk()->assertSee('Setujui dan Teruskan ke Finance');
-        $reviewUrl = route('mep.work-permits.complete', $permit->public_token);
-        $this->post($reviewUrl, ['report_id' => $report->id, 'decision' => 'revision'])->assertSessionHasErrors('completion_review_notes');
-        $this->post($reviewUrl, [
-            'report_id' => $report->id,
-            'decision' => 'revision',
-            'completion_review_notes' => 'Lampirkan foto hasil pekerjaan yang lebih jelas.',
-        ])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertSame('revision', $report->fresh()->status);
-        $this->assertSame('approved', $permit->fresh()->status);
-        auth()->logout();
-        $this->get($statusUrl)->assertOk()->assertSee('Lampirkan foto hasil pekerjaan yang lebih jelas.')->assertSee('Kirim Bukti Ulang');
-        $this->post($uploadUrl, ['attachments' => [UploadedFile::fake()->image('hasil-baru.jpg')]])->assertRedirect();
-        $latest = $permit->completionReports()->latest('id')->firstOrFail();
-        $this->assertSame([$mep->id, $delegate->id], (clone $staffLogs)
-            ->where('event', 'completion_report_uploaded_'.$latest->id)->orderBy('user_id')->pluck('user_id')->all());
-        $this->actingAs($mep)->post($reviewUrl, ['report_id' => $report->id, 'decision' => 'approved'])->assertConflict();
-        $this->post($reviewUrl, ['report_id' => $latest->id, 'decision' => 'approved'])->assertRedirect()->assertSessionHasNoErrors();
-        $this->post($reviewUrl, ['report_id' => $latest->id, 'decision' => 'approved'])->assertConflict();
-        $this->assertSame('refund_processing', $permit->fresh()->status);
-        $this->assertSame('approved', $latest->fresh()->status);
-        $this->assertSame(2, $permit->completionReports()->count());
-        $this->post($refundUrl, $makeRefund())->assertForbidden();
-        $this->assertDatabaseHas('permit_notifications', [
-            'user_id' => $finance->id, 'work_permit_id' => $permit->id, 'workspace_division' => 'FIN', 'title' => 'Pengembalian Deposit Perlu Diproses',
-        ]);
-        $financeDetailUrl = route('staff.work-permits.show', ['token' => $permit->public_token, 'workspace' => 'FIN']);
-        $transitionId = $permit->statusLogs()->where('action', 'completion_report_approved')->sole()->id;
-        $refundLogs = (clone $staffLogs)->where('event', 'refund_processing_'.$transitionId)->orderBy('user_id')->get();
-        $this->assertSame([$finance->id, $delegate->id], $refundLogs->pluck('user_id')->all());
-        foreach ($refundLogs as $log) {
-            $this->assertStringContainsString($financeDetailUrl, $log->message);
-        }
-        $this->assertSame(6, $staffLogs->count());
-        foreach ($staffLogs->pluck('id') as $logId) {
-            Queue::assertPushed(SendWhatsappMessage::class, fn (SendWhatsappMessage $job) => $job->messageLogId === $logId);
-        }
-        $this->actingAs($delegate)->get($financeDetailUrl)->assertOk()->assertSee('Catat Deposit Dikembalikan');
-        $this->actingAs($finance)->get(route('finance.index'))->assertOk()->assertSee($permit->permit_number);
-        $this->get($financeDetailUrl)->assertOk()->assertSee('Catat Deposit Dikembalikan');
-        $this->post($refundUrl, $makeRefund(5000001))->assertUnprocessable();
-        $this->post($refundUrl, [
-            'refund_amount' => 5000000,
-            'refund_proof' => UploadedFile::fake()->create('refund.pdf', 300, 'application/pdf'),
-            'refund_notes' => 'Dikembalikan penuh.',
-        ])->assertRedirect()->assertSessionHasNoErrors();
-        $this->post($refundUrl, $makeRefund())->assertConflict();
-
-        $permit->refresh();
-        $this->assertSame('refunded', $permit->status);
-        $this->assertSame('5000000.00', $permit->refund_amount);
-        $this->assertSame($finance->id, $permit->refund_processed_by);
-        Storage::disk('local')->assertExists($permit->refund_proof_path);
-        $this->assertDatabaseHas('work_permit_status_logs', [
-            'work_permit_id' => $permit->id,
-            'action' => 'refund_completed',
-        ]);
-        auth()->logout();
-        $this->get($statusUrl)->assertOk()->assertSee('Lihat Bukti Pengembalian')->assertSee('Rp 5.000.000');
-        $this->get(URL::temporarySignedRoute('work-permits.refund-proof', now()->addMinutes(10), ['token' => $permit->applicant_token]))
-            ->assertOk()->assertHeader('Content-Type', 'application/pdf');
-    }
-
-    public function test_starting_a_legacy_refund_notifies_finance_once(): void
-    {
-        Notification::fake();
-        $this->enableWhatsapp();
-        $mep = $this->staff('validator', 'MEP');
-        $finance = $this->staff('validator', 'FIN');
-        User::whereKey([$mep->id, $finance->id])->update(['whatsapp_notifications_enabled' => true]);
-        $permit = WorkPermit::create(array_merge($this->modelData(), [
-            'status' => 'completed',
-            'deposit_required' => true,
-            'payment_verified_at' => now(),
-        ]));
-
-        $url = route('mep.work-permits.refund.start', $permit->public_token);
-        $this->actingAs($mep)->post($url)->assertRedirect();
-        $this->post($url)->assertConflict();
-        $this->assertSame('refund_processing', $permit->fresh()->status);
-        $transitionId = $permit->statusLogs()->where('action', 'refund_started')->sole()->id;
-        $log = WhatsappMessageLog::query()->where('permit_type', 'work')->where('permit_id', $permit->id)->sole();
-        $this->assertSame($finance->id, $log->user_id);
-        $this->assertSame('refund_processing_'.$transitionId, $log->event);
-        $this->assertStringContainsString(route('staff.work-permits.show', ['token' => $permit->public_token, 'workspace' => 'FIN']), $log->message);
-        Queue::assertPushed(SendWhatsappMessage::class, fn (SendWhatsappMessage $job) => $job->messageLogId === $log->id);
-    }
-
-    public function test_completion_evidence_requires_an_eligible_permit_and_valid_attachments(): void
+    public function test_work_completion_and_refunds_are_handled_manually_and_history_is_retained(): void
     {
         Storage::fake('local');
-        $tenant = $this->staff('tenant');
-        $other = $this->staff('tenant');
         $mep = $this->staff('validator', 'MEP');
+        $finance = $this->staff('validator', 'FIN');
         $permit = WorkPermit::create(array_merge($this->modelData(), [
-            'status' => 'approved', 'user_id' => $tenant->id,
-            'start_date' => today()->subDays(2), 'end_date' => today()->subDay(),
+            'status' => 'approved', 'deposit_required' => true, 'payment_verified_at' => now(),
+            'start_date' => today()->subDays(35), 'end_date' => today()->subDays(31),
         ]));
-        $uploadUrl = route('work-permits.completion-report.store', $permit->applicant_token);
-        $statusUrl = route('work-permits.status', $permit->applicant_token);
-        $makeEvidence = fn () => ['attachments' => [UploadedFile::fake()->image('bukti.jpg')]];
+        $report = $permit->completionReports()->create(['attachments' => ['permits/work/completion-reports/legacy.pdf']]);
+        $this->putPdf($report->attachments[0]);
+        $status = route('work-permits.status', $permit->applicant_token);
+        $this->get($status)->assertOk()->assertSee('pengembalian ditangani di luar SIK')
+            ->assertSee('MASA BERLAKU BERAKHIR')->assertDontSee('Lapor Pekerjaan Selesai');
+        $this->post($status.'/completion-report')->assertNotFound();
 
-        $this->actingAs($tenant)->get($statusUrl)->assertOk()
-            ->assertSee('MASA BERLAKU BERAKHIR')
-            ->assertDontSee('QR Code Verifikasi Pos Security')
-            ->assertDontSee('Lapor Pekerjaan Selesai');
-        $this->post($uploadUrl, $makeEvidence())->assertConflict();
-        $this->actingAs($mep)->get(route('staff.work-permits.show', $permit->public_token))->assertOk()
-            ->assertDontSee('Tandai Pekerjaan Selesai');
-        $this->post(route('mep.work-permits.complete', $permit->public_token), [
-            'report_id' => 1, 'decision' => 'approved',
-        ])->assertConflict();
+        $staffUrl = route('staff.work-permits.show', $permit->public_token);
+        $this->actingAs($mep)->get($staffUrl)->assertOk()->assertSee('Arsip Bukti Penyelesaian Pekerjaan')
+            ->assertDontSee('Setujui dan Teruskan ke Finance');
+        $this->get(route('mep.work-permits.completion-attachment', [$permit->public_token, $report->id, 0]))
+            ->assertOk()->assertHeader('X-Document-Watermark', 'applied');
+        $this->assertFalse(WorkPermit::needsMepAction()->whereKey($permit->id)->exists());
+        $this->assertSame('pending', $report->fresh()->status);
 
+        $permit->update(['status' => 'refund_processing']);
+        $this->assertFalse($permit->fresh()->requiresStaffSlaAction());
+        $this->assertFalse(WorkPermit::needsFinanceAction()->whereKey($permit->id)->exists());
+        $financeUrl = route('staff.work-permits.show', ['token' => $permit->public_token, 'workspace' => 'FIN']);
+        $this->actingAs($finance)->get($financeUrl)->assertOk()->assertSee('Tangani pengembalian deposit secara manual')
+            ->assertDontSee('Catat Deposit Dikembalikan');
+        $this->post('/finance/work-permits/'.$permit->public_token.'/refund/finish')->assertNotFound();
+
+        $path = 'permits/work/refund-proofs/legacy.pdf';
+        $this->putPdf($path);
         $permit->update([
-            'deposit_required' => true, 'payment_verified_at' => now(),
-            'start_date' => today()->addDay(), 'end_date' => today()->addDays(2),
+            'status' => 'refunded', 'refund_amount' => 2500000,
+            'refund_proof_path' => $path, 'refund_proof_type' => 'application/pdf',
         ]);
-        $this->actingAs($tenant)->post($uploadUrl, $makeEvidence())->assertConflict();
-        $permit->update(['start_date' => today(), 'payment_verified_at' => null]);
-        $this->post($uploadUrl, $makeEvidence())->assertConflict();
-        $permit->update(['payment_verified_at' => now()]);
-        $this->actingAs($other)->post($uploadUrl, $makeEvidence())->assertForbidden();
-        $this->actingAs($tenant)->post($uploadUrl, [])->assertSessionHasErrors('attachments');
-        $this->post($uploadUrl, ['attachments' => array_map(fn ($i) => UploadedFile::fake()->image("image-{$i}.jpg"), range(1, 6))])
-            ->assertSessionHasErrors('attachments');
-        $this->post($uploadUrl, ['attachments' => [UploadedFile::fake()->image('oversized.jpg')->size(5121)]])
-            ->assertSessionHasErrors(['attachments.0' => 'Lampiran ke-1 melebihi batas 5 MB.']);
-        $this->post($uploadUrl, ['attachments' => [UploadedFile::fake()->create('notes.txt', 1, 'text/plain')]])
-            ->assertSessionHasErrors('attachments.0');
-        $this->assertSame(0, $permit->completionReports()->count());
-
         auth()->logout();
-        $signedStatus = URL::temporarySignedRoute('work-permits.status', now()->addMinutes(10), ['token' => $permit->applicant_token], false);
-        $response = $this->get($signedStatus)->assertOk();
-        preg_match('/action="([^"]*\/completion-report\?[^"]+)"/', $response->getContent(), $match);
-        $this->assertNotEmpty($match, 'Halaman status bertanda tangan harus menyediakan formulir unggah bertanda tangan.');
-        $this->post(html_entity_decode($match[1]), [
-            'attachments' => array_map(fn ($i) => UploadedFile::fake()->image("bukti-{$i}.jpg"), range(1, 5)),
-        ])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertCount(5, $permit->completionReports()->sole()->attachments);
-    }
-
-    public function test_php_upload_errors_are_localized_and_leave_no_partial_report(): void
-    {
-        Storage::fake('local');
-        Log::spy();
-        $permit = WorkPermit::create(array_merge($this->modelData(), [
-            'status' => 'approved',
-            'start_date' => today(),
-            'end_date' => today()->addDay(),
-            'deposit_required' => true,
-            'payment_verified_at' => now(),
-        ]));
-
-        $statusUrl = route('work-permits.status', $permit->applicant_token);
-        $response = $this->from($statusUrl)->post(route('work-permits.completion-report.store', $permit->applicant_token), [
-            'attachments' => [
-                UploadedFile::fake()->image('bukti-pertama.jpg'),
-                new UploadedFile('', 'bukti-kedua.jpg', 'image/jpeg', UPLOAD_ERR_INI_SIZE, true),
-                new UploadedFile('', 'bukti-ketiga.jpg', 'image/jpeg', UPLOAD_ERR_PARTIAL, true),
-            ],
-        ])->assertRedirect($statusUrl)->assertSessionHasErrors([
-            'attachments.1' => 'Lampiran ke-2 melebihi batas unggahan server. Pilih file yang lebih kecil.',
-            'attachments.2' => 'Lampiran ke-3 gagal diunggah. Pilih ulang file dan coba lagi.',
-        ]);
-
-        $requestId = $response->headers->get('X-Request-ID');
-        $this->assertNotEmpty($requestId);
-        Log::shouldHaveReceived('warning')->with('Unggahan bukti penyelesaian izin kerja gagal di PHP.', [
-            'request_id' => $requestId,
-            'attachment_position' => 2,
-            'upload_error' => UPLOAD_ERR_INI_SIZE,
-        ])->once();
-        $this->assertSame(0, $permit->completionReports()->count());
-        $this->assertSame([], Storage::disk('local')->allFiles('permits/work/completion-reports'));
+        $this->get($status)->assertOk()->assertSee('Rp 2.500.000')->assertSee('Lihat Bukti Pengembalian');
+        $this->get(URL::temporarySignedRoute('work-permits.refund-proof', now()->addMinutes(5), ['token' => $permit->applicant_token]))
+            ->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }
 
     public function test_random_applicant_link_and_private_financial_documents_are_protected(): void

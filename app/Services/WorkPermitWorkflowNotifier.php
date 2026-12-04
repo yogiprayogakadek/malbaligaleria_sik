@@ -73,7 +73,6 @@ class WorkPermitWorkflowNotifier
         string $category,
         int $pendingCount,
         bool $includeAdmins = true,
-        ?string $whatsappEvent = null,
     ): void {
         User::query()
             ->where('is_active', true)
@@ -116,9 +115,5 @@ class WorkPermitWorkflowNotifier
                     ]);
                 }
             });
-
-        if ($whatsappEvent !== null) {
-            $this->whatsapp->workStaff($permit, $whatsappEvent, $title, $body, includeObservers: false, division: $division);
-        }
     }
 }
