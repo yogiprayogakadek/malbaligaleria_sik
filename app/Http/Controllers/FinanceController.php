@@ -9,6 +9,7 @@ use App\Models\WorkPermit;
 use App\Services\DepositInvoiceService;
 use App\Services\PermitAssignmentService;
 use App\Services\WorkPermitWorkflowNotifier;
+use App\Support\StaffNotificationWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -247,7 +248,7 @@ class FinanceController extends Controller
 
     public function readNotification(PermitNotification $notification): RedirectResponse
     {
-        abort_unless($notification->user_id === request()->user()->id, 403);
+        StaffNotificationWorkspace::authorizeRead(request(), $notification);
         abort_unless($notification->work_permit_id !== null, 404);
         $workspace = request()->user()->workspaceForWorkPermit($notification->workPermit);
         abort_unless($workspace, 403);

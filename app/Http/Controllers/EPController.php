@@ -8,6 +8,7 @@ use App\Services\EventWhatsappGroupDispatcher;
 use App\Services\PermitAssignmentService;
 use App\Services\PermitPdfService;
 use App\Services\WorkPermitWorkflowNotifier;
+use App\Support\StaffNotificationWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -116,7 +117,7 @@ class EPController extends Controller
 
     public function readNotification(Request $request, PermitNotification $notification): RedirectResponse
     {
-        abort_unless($notification->user_id === $request->user()->id, 403);
+        StaffNotificationWorkspace::authorizeRead($request, $notification);
         abort_unless($notification->workPermit, 404);
         $workspace = $request->user()->workspaceForWorkPermit($notification->workPermit);
         abort_unless($workspace, 403);

@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\LoadingPermit;
+use App\Models\PermitNotification;
 use App\Models\SecurityGateEvent;
 use App\Models\SecurityOfficer;
 use App\Models\User;
+use App\Models\ValidatorDelegation;
 use App\Models\WorkPermit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -21,6 +23,58 @@ class SecurityPermitAccessTest extends TestCase
     {
         parent::setUp();
         Storage::fake('local');
+    }
+
+    public function test_security_bell_only_shows_counts_reads_and_clears_its_own_workspace(): void
+    {
+        $security = $this->security();
+        $security->update(['division' => 'TR']);
+        $makeNotification = fn (User $user, ?string $division, string $title) => PermitNotification::create([
+            'user_id' => $user->id,
+            'workspace_division' => $division,
+            'type' => 'workflow_update',
+            'title' => $title,
+            'body' => 'Pesan pengujian isolasi ruang kerja.',
+        ]);
+        $hidden = collect(['TR', 'MEP', 'FIN', 'EP', null])
+            ->map(fn ($division) => $makeNotification($security, $division, 'Riwayat '.($division ?? 'tanpa divisi')));
+        $security->update(['division' => 'SEC']);
+        ValidatorDelegation::create([
+            'validator_id' => $security->id,
+            'division' => 'MEP',
+            'starts_on' => today(),
+            'ends_on' => today()->addDay(),
+            'reason' => 'Pengujian parameter ruang kerja.',
+        ]);
+        $own = $makeNotification($security, 'SEC', 'Pemberitahuan khusus pos');
+        $otherUser = User::factory()->create(['role' => 'validator', 'division' => 'SEC', 'phone' => '081200009903']);
+        $other = $makeNotification($otherUser, 'SEC', 'Pemberitahuan pos akun lain');
+
+        $page = $this->actingAs($security)->get(route('security.index', ['workspace' => 'MEP']))
+            ->assertOk()->assertSee('data-notification-workspace="SEC"', false)
+            ->assertSee('data-unread-count="1"', false)
+            ->assertSee($own->title)->assertDontSee($other->title);
+        foreach ($hidden as $notification) {
+            $page->assertDontSee($notification->title);
+            $this->post(route('security.notifications.read', ['notification' => $notification, 'workspace' => 'MEP']))->assertForbidden();
+            $this->assertNull($notification->fresh()->read_at);
+        }
+        $this->post(route('security.notifications.read', $other))->assertForbidden();
+        $feedUrl = route('security.notifications.feed', ['workspace' => 'MEP']);
+        $this->getJson($feedUrl)->assertOk()->assertJsonPath('pending_count', 1)
+            ->assertJsonCount(1, 'notifications')->assertJsonPath('notifications.0.id', $own->id)
+            ->assertJsonPath('notifications.0.workspace_division', 'SEC')
+            ->assertJsonPath('notifications.0.read_url', route('security.notifications.read', $own));
+        $this->post(route('security.notifications.read', $own))->assertRedirect(route('security.index'));
+        $this->assertNotNull($own->fresh()->read_at);
+        $this->getJson($feedUrl)->assertOk()->assertJsonPath('pending_count', 0)->assertJsonCount(0, 'notifications');
+
+        $this->post(route('security.notifications.clear', ['workspace' => 'MEP']))->assertRedirect();
+        $this->assertModelMissing($own);
+        $this->assertModelExists($other);
+        foreach ($hidden as $notification) {
+            $this->assertModelExists($notification);
+        }
     }
 
     public function test_security_archive_combines_permit_types_and_filters_today_search_and_revocations(): void

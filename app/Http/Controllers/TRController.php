@@ -11,6 +11,7 @@ use App\Services\PermitPdfService;
 use App\Services\SensitiveDocumentResponse;
 use App\Services\WhatsappNotificationDispatcher;
 use App\Services\WorkPermitWorkflowNotifier;
+use App\Support\StaffNotificationWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
@@ -192,7 +193,7 @@ class TRController extends Controller
 
     public function readNotification(PermitNotification $notification)
     {
-        abort_unless($notification->user_id === Auth::id(), 403);
+        StaffNotificationWorkspace::authorizeRead(request(), $notification);
 
         if ($notification->workPermit) {
             $workspace = request()->user()->workspaceForWorkPermit($notification->workPermit);

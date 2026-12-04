@@ -113,7 +113,7 @@ class ValidatorDelegationTest extends TestCase
             'ends_on' => today(),
             'reason' => 'Menggantikan pemeriksa Engineering hari ini.',
         ]);
-        $permit = WorkPermit::query()->create($this->permitData());
+        $permit = WorkPermit::query()->create(array_replace($this->permitData(), ['status' => 'mep_final_review']));
 
         $this->assertTrue(User::query()->validatorForDivision('MEP')->whereKey($validator)->exists());
         $this->actingAs($validator)->get(route('mep.index'))
@@ -124,7 +124,10 @@ class ValidatorDelegationTest extends TestCase
         $this->actingAs($validator)->get(route('staff.work-permits.show', [
             'token' => $permit->public_token,
             'workspace' => 'TR',
-        ]))->assertOk()->assertSee('Tindakan Engineering')->assertSee('Simpan Keputusan');
+        ]))->assertOk()
+            ->assertSee('data-notification-workspace="MEP"', false)
+            ->assertSee('Tindakan Engineering')
+            ->assertSee('Simpan dan Terbitkan Surat');
 
         $delegation->update([
             'starts_on' => today()->subDays(2),
@@ -262,6 +265,69 @@ class ValidatorDelegationTest extends TestCase
             ->assertOk()
             ->assertDontSee($notification->title);
         $this->assertDatabaseHas('permit_notifications', ['id' => $notification->id]);
+    }
+
+    public function test_notification_read_requires_the_matching_workspace_and_live_delegation(): void
+    {
+        $validator = $this->user('validator', 'TR');
+        $permit = WorkPermit::create($this->permitData() + ['deposit_required' => true]);
+        $delegation = ValidatorDelegation::create([
+            'validator_id' => $validator->id,
+            'division' => 'MEP',
+            'starts_on' => today()->subDay(),
+            'ends_on' => today()->addDay(),
+            'reason' => 'Delegasi untuk pemeriksaan sementara.',
+        ]);
+        foreach (['FIN', 'EP'] as $division) {
+            ValidatorDelegation::create([
+                'validator_id' => $validator->id,
+                'division' => $division,
+                'starts_on' => today()->subDay(),
+                'ends_on' => today()->addDay(),
+                'reason' => 'Delegasi untuk pemeriksaan sementara.',
+            ]);
+        }
+        $notification = PermitNotification::create([
+            'user_id' => $validator->id,
+            'work_permit_id' => $permit->id,
+            'workspace_division' => 'MEP',
+            'type' => 'workflow_update',
+            'title' => 'Pemeriksaan Engineering',
+            'body' => 'Pesan khusus ruang kerja Engineering.',
+        ]);
+
+        $this->actingAs($validator);
+        foreach (['tr', 'finance', 'ep'] as $prefix) {
+            $this->post(route($prefix.'.notifications.read', ['notification' => $notification, 'workspace' => 'MEP']))
+                ->assertForbidden();
+        }
+        $this->assertNull($notification->fresh()->read_at);
+        $url = route('mep.notifications.read', ['notification' => $notification, 'workspace' => 'TR']);
+        $this->post($url)->assertRedirect(route('staff.work-permits.show', $permit->public_token));
+        $this->assertNotNull($notification->fresh()->read_at);
+
+        $notification->update(['read_at' => null]);
+        $delegation->update(['ends_on' => today()->subDay()]);
+        $this->post($url)->assertForbidden();
+        $this->assertNull($notification->fresh()->read_at);
+    }
+
+    public function test_admin_and_secretary_feeds_keep_notifications_from_all_workspaces(): void
+    {
+        foreach (['admin', 'secretary'] as $role) {
+            $user = $this->user($role);
+            $ids = collect(['TR', 'MEP', 'SEC', null])->map(fn ($division) => PermitNotification::create([
+                'user_id' => $user->id,
+                'workspace_division' => $division,
+                'type' => 'workflow_update',
+                'title' => 'Notifikasi '.($division ?? 'lama'),
+                'body' => 'Pesan untuk tampilan agregat.',
+            ])->id)->all();
+
+            $this->actingAs($user)->getJson(route($role.'.notifications.feed', ['workspace' => 'MEP']))
+                ->assertOk()->assertJsonCount(4, 'notifications')
+                ->assertJsonPath('notifications', fn ($notifications) => array_column($notifications, 'id') === $ids);
+        }
     }
 
     private function user(string $role, ?string $division = null): User

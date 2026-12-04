@@ -47,11 +47,15 @@ class PermitNotification extends Model
     {
         $query->where('user_id', $user->id);
 
-        if ($user->isValidator() && in_array($workspaceDivision, ['TR', 'MEP', 'FIN', 'EP'], true)) {
-            $query->where('workspace_division', $workspaceDivision);
+        if (! $user->isValidator()) {
+            return $query;
         }
 
-        return $query;
+        if (! $user->is_active || ! in_array($workspaceDivision, ['TR', 'MEP', 'FIN', 'EP', 'SEC'], true)) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where('workspace_division', $workspaceDivision);
     }
 
     public function markRead(): void

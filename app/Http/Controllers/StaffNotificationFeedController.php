@@ -26,12 +26,13 @@ class StaffNotificationFeedController extends Controller
             $workspaceDivision === 'MEP' => 'mep.notifications.read',
             $workspaceDivision === 'FIN' => 'finance.notifications.read',
             $workspaceDivision === 'EP' => 'ep.notifications.read',
-            $user->division === 'SEC' => 'security.notifications.read',
+            $workspaceDivision === 'SEC' => 'security.notifications.read',
             default => 'tr.notifications.read',
         };
-        $notifications = PermitNotification::query()
+        $unread = PermitNotification::query()
             ->visibleToWorkspace($user, $workspaceDivision)
-            ->whereNull('read_at')
+            ->whereNull('read_at');
+        $notifications = (clone $unread)
             ->where('id', '>', $afterId)
             ->orderBy('id')
             ->limit(20)
@@ -40,11 +41,10 @@ class StaffNotificationFeedController extends Controller
         return response()->json([
             'latest_id' => $notifications->max('id') ?? $afterId,
             'pending_count' => match (true) {
-                $user->isSecretary() => PermitNotification::where('user_id', $user->id)->whereNull('read_at')->count(),
+                $user->isSecretary(), $workspaceDivision === 'SEC' => $unread->count(),
                 $workspaceDivision === 'MEP' => WorkPermit::needsMepAction()->count(),
                 $workspaceDivision === 'FIN' => WorkPermit::needsFinanceAction()->count(),
                 $workspaceDivision === 'EP' => WorkPermit::needsEpAction()->count(),
-                $user->division === 'SEC' => PermitNotification::where('user_id', $user->id)->whereNull('read_at')->count(),
                 $workspaceDivision === 'TR' && ($validated['category'] ?? null) === 'work' => WorkPermit::needsTrAction()->count(),
                 default => LoadingPermit::where('status', 'pending')->count(),
             },

@@ -7,6 +7,7 @@ use App\Models\PermitNotification;
 use App\Models\SecurityGateEvent;
 use App\Models\WorkPermit;
 use App\Services\PermitPdfService;
+use App\Support\StaffNotificationWorkspace;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -221,7 +222,7 @@ class SecurityController extends Controller
 
     public function readNotification(Request $request, PermitNotification $notification): RedirectResponse
     {
-        abort_unless($notification->user_id === $request->user()->id, 403);
+        StaffNotificationWorkspace::authorizeRead($request, $notification);
         $notification->markRead();
 
         return redirect()->route('security.index');

@@ -118,6 +118,7 @@ class TRDashboardTest extends TestCase
         $notification = PermitNotification::create([
             'user_id' => $validator->id,
             'permit_id' => $permit->id,
+            'workspace_division' => 'TR',
             'type' => 'pending_review',
             'title' => 'Permohonan Baru',
             'body' => 'Permohonan menunggu pemeriksaan.',

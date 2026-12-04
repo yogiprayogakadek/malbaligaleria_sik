@@ -10,15 +10,7 @@
 @section('body')
 @php
   $isSecretary = Auth::user()->isSecretary();
-  $routeDivision = match (true) {
-    request()->routeIs('mep.*') => 'MEP',
-    request()->routeIs('finance.*') => 'FIN',
-    request()->routeIs('ep.*') => 'EP',
-    request()->routeIs('tr.*') => 'TR',
-    default => null,
-  };
-  $validatorDivision = $activeValidatorDivision
-    ?? ($routeDivision && Auth::user()->canValidateDivision($routeDivision) ? $routeDivision : Auth::user()->division);
+  $validatorDivision = \App\Support\StaffNotificationWorkspace::resolve(request(), Auth::user(), $activeValidatorDivision ?? null);
   $effectiveValidatorDivisions = Auth::user()->effectiveValidatorDivisions();
   $workspaceRoutes = ['TR' => 'tr.index', 'MEP' => 'mep.index', 'EP' => 'ep.index', 'FIN' => 'finance.index'];
   $isTrWorkContext = $validatorDivision === 'TR' && (

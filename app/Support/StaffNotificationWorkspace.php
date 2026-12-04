@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\PermitNotification;
 use App\Models\User;
 use Illuminate\Http\Request;
 
@@ -11,6 +12,10 @@ class StaffNotificationWorkspace
     {
         if (! $user->isValidator()) {
             return null;
+        }
+
+        if ($request->routeIs('security.*')) {
+            return 'SEC';
         }
 
         $routeDivision = match (true) {
@@ -26,5 +31,15 @@ class StaffNotificationWorkspace
         return $candidateDivision !== '' && $user->canValidateDivision($candidateDivision)
             ? $candidateDivision
             : $user->division;
+    }
+
+    public static function authorizeRead(Request $request, PermitNotification $notification): void
+    {
+        $user = $request->user();
+
+        abort_unless(PermitNotification::query()
+            ->visibleToWorkspace($user, self::resolve($request, $user))
+            ->whereKey($notification->getKey())
+            ->exists(), 403);
     }
 }
