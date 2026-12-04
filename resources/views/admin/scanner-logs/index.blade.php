@@ -5,7 +5,7 @@
 
 @php
   $resultLabels = [
-    'active' => 'Valid', 'revoked' => 'Dicabut', 'expired' => 'Kedaluwarsa',
+    'active' => 'Valid', 'work_completed' => 'Pekerjaan Selesai', 'revoked' => 'Dicabut', 'expired' => 'Kedaluwarsa',
     'not_approved' => 'Belum disetujui', 'not_found' => 'Tidak ditemukan', 'invalid' => 'Token tidak valid', 'integrity_error' => 'Integritas bermasalah',
     'location_required' => 'Lokasi diperlukan', 'location_inaccurate' => 'Lokasi tidak akurat', 'location_denied' => 'Di luar area',
     'blocked' => 'Diblokir sementara',

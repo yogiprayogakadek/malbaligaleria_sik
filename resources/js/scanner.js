@@ -436,15 +436,13 @@ function showResult(data) {
     const type = isValid ? 'valid' : (isExpired ? 'expired' : (isRevoked ? 'revoked' : 'invalid'));
     const title = isValid
         ? (isCompleted ? 'Jumlah barang keluar selesai' : 'Surat izin valid')
-        : (isExpired
-            ? 'Masa berlaku berakhir'
-            : (isRevoked
-                ? 'Surat izin dicabut'
-            : (data.status === 'integrity_error'
-                ? 'Integritas dokumen bermasalah'
-            : (data.status === 'not_found'
-                ? 'Surat tidak ditemukan'
-                : (data.status?.startsWith('location_') ? 'Akses lokasi ditolak' : 'Surat tidak valid')))));
+        : ({
+            expired: 'Masa berlaku berakhir',
+            revoked: 'Surat izin dicabut',
+            work_completed: 'Pekerjaan Selesai',
+            integrity_error: 'Integritas dokumen bermasalah',
+            not_found: 'Surat tidak ditemukan',
+        }[data.status] ?? (data.status?.startsWith('location_') ? 'Akses lokasi ditolak' : 'Surat tidak valid'));
 
     resultPanel.hidden = false;
     scanAgainButton.hidden = false;

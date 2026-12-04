@@ -190,6 +190,15 @@ class ScannerController extends Controller
             ], 410, $workPermit);
         }
 
+        if (! $workPermit->isEventPermit() && in_array($workPermit->status, ['completed', 'refund_processing', 'refunded'], true)) {
+            return $this->json($request, [
+                'valid' => false,
+                'status' => 'work_completed',
+                'message' => 'Surat izin ini sudah ditutup dan tidak dapat digunakan lagi.',
+                'permit_number' => $workPermit->permit_number,
+            ], 422, $workPermit);
+        }
+
         if ($workPermit->status !== 'approved') {
             return $this->json($request, [
                 'valid' => false,

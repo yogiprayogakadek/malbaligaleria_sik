@@ -17,7 +17,7 @@ class AdminScannerLogController extends Controller
 {
     public function __invoke(Request $request): View
     {
-        $results = ['active', 'revoked', 'expired', 'not_approved', 'not_found', 'invalid', 'integrity_error', 'location_required', 'location_inaccurate', 'location_denied', 'blocked'];
+        $results = ['active', 'work_completed', 'revoked', 'expired', 'not_approved', 'not_found', 'invalid', 'integrity_error', 'location_required', 'location_inaccurate', 'location_denied', 'blocked'];
         $riskResults = ['revoked', 'not_found', 'invalid', 'integrity_error', 'location_denied'];
         $validated = $request->validate([
             'result' => ['nullable', Rule::in($results)],

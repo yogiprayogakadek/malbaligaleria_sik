@@ -148,6 +148,55 @@ class ScannerTest extends TestCase
             ->assertJsonPath('status', 'expired');
     }
 
+    public function test_scanner_distinguishes_closed_work_permits_by_qr_and_letter_code(): void
+    {
+        $this->startOfficerSession();
+        $permit = $this->createWorkPermit([
+            'official_scan_token' => Str::random(64),
+            'deposit_required' => true,
+            'payment_verified_at' => now(),
+        ]);
+        app(PermitPdfService::class)->sealWorkPermit($permit);
+        $permit->refresh();
+        $qrUrl = route('scanner.verify', ['token' => $permit->official_scan_token]);
+        $codeUrl = route('scanner.verify', ['letter_code' => $permit->formatted_letter_code]);
+        $report = $permit->completionReports()->create(['attachments' => ['bukti.jpg']]);
+
+        $this->getJson($qrUrl)->assertOk()->assertJsonPath('status', 'active');
+        $report->update(['status' => 'approved']);
+
+        foreach (['completed', 'refund_processing', 'refunded'] as $status) {
+            $permit->update(['status' => $status]);
+
+            foreach ([$qrUrl, $codeUrl] as $url) {
+                $this->getJson($url)->assertUnprocessable()
+                    ->assertJsonPath('status', 'work_completed')
+                    ->assertJsonPath('valid', false)
+                    ->assertJsonPath('permit_number', $permit->permit_number)
+                    ->assertJsonPath('message', 'Surat izin ini sudah ditutup dan tidak dapat digunakan lagi.')
+                    ->assertJsonMissingPath('gate_challenge')
+                    ->assertJsonMissingPath('official_letter_download_url');
+            }
+        }
+
+        $this->travel(2)->days();
+        $this->getJson($qrUrl)->assertUnprocessable()->assertJsonPath('status', 'work_completed');
+        $this->travelBack();
+        $permit->update(['revoked_at' => now()]);
+        $this->getJson($codeUrl)->assertStatus(410)->assertJsonPath('status', 'revoked');
+
+        $ordinaryPermit = $this->createWorkPermit(['end_date' => now()->subDay()->toDateString()]);
+        $this->getJson(route('scanner.verify', ['token' => $ordinaryPermit->public_token]))
+            ->assertUnprocessable()->assertJsonPath('status', 'expired');
+
+        $admin = User::factory()->create(['role' => 'admin', 'phone' => '081200000010']);
+        $this->actingAs($admin)->get(route('admin.scanner-logs.index', ['result' => 'work_completed', 'type' => 'work']))
+            ->assertOk()
+            ->assertSee('Pekerjaan Selesai')
+            ->assertSee($permit->permit_number)
+            ->assertViewHas('logs', fn ($logs) => $logs->total() === 7 && $logs->pluck('result')->unique()->all() === ['work_completed']);
+    }
+
     public function test_generating_a_barcode_uses_the_end_of_the_permit_end_date(): void
     {
         $endDate = now()->addDays(4)->startOfDay();
