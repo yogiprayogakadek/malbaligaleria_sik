@@ -508,6 +508,12 @@ a.triage-card:hover {
   font-weight: 600;
 }
 
+.permit-revision-request .pf-radio {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 0;
+}
+
 .pf-hint,
 .hint-text {
   color: var(--c-text-2) !important;
